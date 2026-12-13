@@ -11,6 +11,7 @@ import {
   Trophy,
   UserCircle2
 } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import { ActiveTab, StreakState, UserProfile } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 import { GoogleAuthButton } from './GoogleAuthButton';
@@ -23,9 +24,12 @@ interface HeaderProps {
   waterConsumedMl: number;
   unreadNotifications: number;
   isPWAInstalled: boolean;
+  authUser: User | null;
   onOpenProfile: () => void;
   onOpenNotifications: () => void;
   onOpenInstallModal: () => void;
+  onOpenLogin: () => void;
+  onSignOut: () => void;
 }
 
 const NAV_ITEMS: { id: ActiveTab; label: string; icon: typeof LayoutDashboard }[] = [
@@ -47,9 +51,12 @@ export function Header({
   waterConsumedMl,
   unreadNotifications,
   isPWAInstalled,
+  authUser,
   onOpenProfile,
   onOpenNotifications,
-  onOpenInstallModal
+  onOpenInstallModal,
+  onOpenLogin,
+  onSignOut
 }: HeaderProps) {
   const waterPct = Math.min(100, Math.round((waterConsumedMl / Math.max(profile.waterTargetMl, 1)) * 100));
 
@@ -100,7 +107,11 @@ export function Header({
               onOpenInstallModal={onOpenInstallModal}
             />
 
-            <GoogleAuthButton />
+            <GoogleAuthButton
+              user={authUser}
+              onOpenLogin={onOpenLogin}
+              onSignOut={onSignOut}
+            />
 
             <button
               onClick={onOpenNotifications}

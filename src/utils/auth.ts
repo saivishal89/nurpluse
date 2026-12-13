@@ -3,6 +3,10 @@ import {
   getAuth,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
+  sendPasswordResetEmail,
   signOut,
   onAuthStateChanged,
   User
@@ -15,6 +19,7 @@ export function isFirebaseConfigured(): boolean {
   return Boolean(
     firebaseConfig.apiKey &&
       firebaseConfig.apiKey !== 'YOUR_FIREBASE_API_KEY' &&
+      firebaseConfig.projectId &&
       firebaseConfig.projectId !== 'your-project-id'
   );
 }
@@ -27,18 +32,48 @@ function getFirebaseApp(): FirebaseApp | null {
   return firebaseApp;
 }
 
-export async function signInWithGoogle(): Promise<User | null> {
+function requireAuth() {
   const app = getFirebaseApp();
   if (!app) {
-    throw new Error('Firebase is not configured. Update firebase-applet-config.json to enable Google Sign-In.');
+    throw new Error(
+      'Firebase config is still using placeholder values. Paste your Firebase Web config into firebase-applet-config.json.'
+    );
   }
-  const auth = getAuth(app);
+  return getAuth(app);
+}
+
+export async function signInWithGoogle(): Promise<User | null> {
+  const auth = requireAuth();
   const provider = new GoogleAuthProvider();
   const result = await signInWithPopup(auth, provider);
   return result.user;
 }
 
-export async function signOutGoogle(): Promise<void> {
+export async function signInWithEmail(email: string, password: string): Promise<User> {
+  const auth = requireAuth();
+  const result = await signInWithEmailAndPassword(auth, email.trim(), password);
+  return result.user;
+}
+
+export async function signUpWithEmail(
+  name: string,
+  email: string,
+  password: string
+): Promise<User> {
+  const auth = requireAuth();
+  const result = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  if (name.trim()) {
+    await updateProfile(result.user, { displayName: name.trim() });
+  }
+  return result.user;
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  const auth = requireAuth();
+  await sendPasswordResetEmail(auth, email.trim());
+}
+
+export async function signOutAccount(): Promise<void> {
   const app = getFirebaseApp();
   if (!app) return;
   const auth = getAuth(app);

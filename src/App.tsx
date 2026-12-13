@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Bot, CalendarDays, Camera, Dumbbell, LayoutDashboard } from 'lucide-react';
+import { Bot, CalendarDays, Camera, Dumbbell, Flame, LayoutDashboard } from 'lucide-react';
+import type { User } from 'firebase/auth';
 import {
   ActiveTab,
   AppNotification,
@@ -33,6 +34,7 @@ import {
   saveNotificationSettings
 } from './utils/notifications';
 import { soundEngine } from './utils/sound';
+import { signOutAccount, subscribeAuthState } from './utils/auth';
 import { useNotificationScheduler } from './hooks/useNotificationScheduler';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -50,6 +52,7 @@ import { ManualFoodModal } from './components/ManualFoodModal';
 import { NotificationModal } from './components/NotificationModal';
 import { NotificationToast } from './components/NotificationToast';
 import { InstallAppModal } from './components/InstallAppModal';
+import { LoginPage } from './components/LoginPage';
 
 const STORAGE_KEYS = {
   profile: 'nutripulse_profile',
@@ -121,7 +124,34 @@ export default function App() {
   const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [showInstallModal, setShowInstallModal] = useState(false);
 
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [guestMode, setGuestMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('nutripulse_guest_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
   const { canNativeInstall, isInstalled, promptInstall } = usePWAInstall();
+
+  useEffect(() => {
+    const unsub = subscribeAuthState((user) => {
+      setAuthUser(user);
+      setAuthReady(true);
+      if (user?.displayName) {
+        setProfile((prev) =>
+          prev.name === 'Alex' ? { ...prev, name: user.displayName || prev.name } : prev
+        );
+      }
+    });
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('nutripulse_guest_mode', String(guestMode));
+  }, [guestMode]);
 
   // Persist state to localStorage
   useEffect(() => localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(profile)), [profile]);
@@ -278,6 +308,32 @@ export default function App() {
 
   const unreadCount = notifications.filter((n) => !n.read).length;
 
+  const handleOpenLogin = () => {
+    setGuestMode(false);
+  };
+
+  const handleSignOut = async () => {
+    await signOutAccount();
+    setGuestMode(false);
+  };
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-mesh flex items-center justify-center">
+        <div className="flex flex-col items-center gap-3 text-slate-300">
+          <div className="w-10 h-10 rounded-xl bg-[#ff5708] flex items-center justify-center animate-pulse">
+            <Flame className="w-5 h-5 text-white" />
+          </div>
+          <span className="text-xs text-slate-400">Checking session...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authUser && !guestMode) {
+    return <LoginPage onContinueAsGuest={() => setGuestMode(true)} />;
+  }
+
   return (
     <div className="min-h-screen bg-mesh text-slate-100 pb-24 md:pb-12">
       <OfflineIndicator />
@@ -290,9 +346,12 @@ export default function App() {
         waterConsumedMl={waterLog.consumedMl}
         unreadNotifications={unreadCount}
         isPWAInstalled={isInstalled}
+        authUser={authUser}
         onOpenProfile={() => setShowProfileModal(true)}
         onOpenNotifications={() => setShowNotificationModal(true)}
         onOpenInstallModal={() => setShowInstallModal(true)}
+        onOpenLogin={handleOpenLogin}
+        onSignOut={handleSignOut}
       />
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
