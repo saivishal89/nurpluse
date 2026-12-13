@@ -1,0 +1,125 @@
+import {
+  ActivityLevel,
+  DietaryPreference,
+  FitnessGoal,
+  Gender,
+  UserProfile
+} from '../types';
+
+const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
+  sedentary: 1.2,
+  light: 1.375,
+  moderate: 1.55,
+  active: 1.725,
+  very_active: 1.9
+};
+
+const GOAL_MULTIPLIERS: Record<FitnessGoal, number> = {
+  shred: 0.78,
+  build_muscle: 1.12,
+  recomp: 0.95,
+  endurance: 1.05,
+  maintenance: 1.0,
+  general_wellness: 1.0
+};
+
+export function calculateBMR(weightKg: number, heightCm: number, age: number, gender: Gender): number {
+  const safeWeight = Math.min(Math.max(weightKg, 30), 300);
+  const safeHeight = Math.min(Math.max(heightCm, 100), 250);
+  const safeAge = Math.min(Math.max(age, 13), 100);
+
+  const base = 10 * safeWeight + 6.25 * safeHeight - 5 * safeAge;
+  if (gender === 'male') return Math.round(base + 5);
+  if (gender === 'female') return Math.round(base - 161);
+  return Math.round(base - 78);
+}
+
+export function calculateTDEE(bmr: number, activityLevel: ActivityLevel): number {
+  return Math.round(bmr * (ACTIVITY_MULTIPLIERS[activityLevel] ?? 1.55));
+}
+
+export function calculateTargetCalories(tdee: number, goal: FitnessGoal, gender: Gender): number {
+  const raw = Math.round(tdee * (GOAL_MULTIPLIERS[goal] ?? 1.0));
+  if (goal === 'shred') {
+    const floor = gender === 'female' ? 1200 : 1450;
+    return Math.max(raw, floor);
+  }
+  return Math.max(raw, 1200);
+}
+
+export function getMacroSplits(diet: DietaryPreference, goal: FitnessGoal) {
+  if (diet === 'keto') return { protein: 0.25, carbs: 0.05, fat: 0.70 };
+  if (diet === 'high_protein' || goal === 'shred' || goal === 'build_muscle') {
+    return { protein: 0.35, carbs: 0.40, fat: 0.25 };
+  }
+  if (diet === 'low_carb') return { protein: 0.35, carbs: 0.25, fat: 0.40 };
+  if (diet === 'vegan' || diet === 'vegetarian' || diet === 'eggetarian') {
+    return { protein: 0.28, carbs: 0.48, fat: 0.24 };
+  }
+  if (diet === 'mediterranean') return { protein: 0.28, carbs: 0.44, fat: 0.28 };
+  return { protein: 0.30, carbs: 0.45, fat: 0.25 };
+}
+
+export function calculateMacros(
+  targetCalories: number,
+  diet: DietaryPreference,
+  goal: FitnessGoal
+) {
+  const splits = getMacroSplits(diet, goal);
+  return {
+    proteinGrams: Math.round((targetCalories * splits.protein) / 4),
+    carbsGrams: Math.round((targetCalories * splits.carbs) / 4),
+    fatGrams: Math.round((targetCalories * splits.fat) / 9),
+    fiberGrams: Math.max(25, Math.round((targetCalories / 1000) * 14))
+  };
+}
+
+export function calculateWaterTargetMl(weightKg: number, activityLevel: ActivityLevel): number {
+  const baseLiters = weightKg * 0.033;
+  const bonusLiters =
+    activityLevel === 'moderate' || activityLevel === 'active' || activityLevel === 'very_active'
+      ? 0.5
+      : 0;
+  const totalLiters = Math.max(2.0, Math.round((baseLiters + bonusLiters) * 4) / 4);
+  return Math.round(totalLiters * 1000);
+}
+
+export function calculateBMI(weightKg: number, heightCm: number): {
+  bmi: number;
+  category: UserProfile['bmiCategory'];
+  healthyRangeKg: [number, number];
+} {
+  const heightM = Math.max(heightCm / 100, 1.0);
+  const bmi = Number((weightKg / (heightM * heightM)).toFixed(1));
+
+  let category: UserProfile['bmiCategory'] = 'Normal';
+  if (bmi < 18.5) category = 'Underweight';
+  else if (bmi < 25) category = 'Normal';
+  else if (bmi < 30) category = 'Overweight';
+  else category = 'Obese';
+
+  const minHealthy = Math.round(18.5 * heightM * heightM * 10) / 10;
+  const maxHealthy = Math.round(24.9 * heightM * heightM * 10) / 10;
+
+  return { bmi, category, healthyRangeKg: [minHealthy, maxHealthy] };
+}
+
+export function recomputeProfileTargets(profile: UserProfile): UserProfile {
+  const bmr = calculateBMR(profile.weightKg, profile.heightCm, profile.age, profile.gender);
+  const tdee = calculateTDEE(bmr, profile.activityLevel);
+  const targetCalories = calculateTargetCalories(tdee, profile.goal, profile.gender);
+  const macros = calculateMacros(targetCalories, profile.dietaryPreference, profile.goal);
+  const waterTargetMl = calculateWaterTargetMl(profile.weightKg, profile.activityLevel);
+  const { bmi, category } = calculateBMI(profile.weightKg, profile.heightCm);
+
+  return {
+    ...profile,
+    bmr,
+    tdee,
+    targetCalories,
+    ...macros,
+    waterTargetMl,
+    bmi,
+    bmiCategory: category
+  };
+}

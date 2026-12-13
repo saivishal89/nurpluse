@@ -1,0 +1,15 @@
+{
+  "name": "NutriPulse AI",
+  "short_name": "NutriPulse",
+  "description": "All-in-one personalized AI nutrition assistant, food photo scanner, macro/calorie monitor, hydration tracker, and workout planner.",
+  "capabilities": [
+    "ai-nutrition-coach",
+    "ai-food-photo-scanner",
+    "verified-food-database",
+    "7-day-meal-prep",
+    "7-day-workout-planner",
+    "hydration-tracker",
+    "bmi-weight-trajectory",
+    "pwa-offline"
+  ]
+}
