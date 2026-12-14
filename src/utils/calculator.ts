@@ -107,10 +107,18 @@ export function calculateBMI(weightKg: number, heightCm: number): {
 export function recomputeProfileTargets(profile: UserProfile): UserProfile {
   const bmr = calculateBMR(profile.weightKg, profile.heightCm, profile.age, profile.gender);
   const tdee = calculateTDEE(bmr, profile.activityLevel);
-  const targetCalories = calculateTargetCalories(tdee, profile.goal, profile.gender);
+  const computedCalories = calculateTargetCalories(tdee, profile.goal, profile.gender);
+  const targetCalories =
+    typeof profile.customCalories === 'number' && profile.customCalories >= 1200
+      ? Math.round(profile.customCalories)
+      : computedCalories;
   const macros = calculateMacros(targetCalories, profile.dietaryPreference, profile.goal);
   const waterTargetMl = calculateWaterTargetMl(profile.weightKg, profile.activityLevel);
   const { bmi, category } = calculateBMI(profile.weightKg, profile.heightCm);
+  const dailyBurnTarget =
+    typeof profile.dailyBurnTarget === 'number' && profile.dailyBurnTarget >= 0
+      ? Math.round(profile.dailyBurnTarget)
+      : Math.max(0, tdee - Math.round(bmr * 1.2));
 
   return {
     ...profile,
@@ -119,6 +127,7 @@ export function recomputeProfileTargets(profile: UserProfile): UserProfile {
     targetCalories,
     ...macros,
     waterTargetMl,
+    dailyBurnTarget,
     bmi,
     bmiCategory: category
   };

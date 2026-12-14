@@ -10,70 +10,43 @@ import {
 } from '../types';
 import { recomputeProfileTargets } from '../utils/calculator';
 
-export const DEFAULT_PROFILE: UserProfile = recomputeProfileTargets({
-  name: 'Alex',
-  age: 28,
-  gender: 'male',
-  heightCm: 175,
-  weightKg: 76,
-  targetWeightKg: 71,
-  goal: 'recomp',
-  activityLevel: 'moderate',
-  equipment: 'full_gym',
-  experienceLevel: 'intermediate',
-  trainingSchedule: '4-5 days/week',
-  dietaryPreference: 'high_protein',
-  allergies: '',
-  allergiesList: [],
-  foodDislikes: '',
-  cuisinePreference: 'Global & Indian Fusion',
-  dailyBudget: 'Moderate',
-  cookingTimeMinutes: 30,
-  mealsPerDay: 4,
-  bmr: 1729,
-  tdee: 2680,
-  targetCalories: 2546,
-  proteinGrams: 223,
-  carbsGrams: 255,
-  fatGrams: 71,
-  fiberGrams: 36,
-  waterTargetMl: 3000,
-  bmi: 24.8,
-  bmiCategory: 'Normal'
-});
+export function createFreshProfile(name = 'User'): UserProfile {
+  return recomputeProfileTargets({
+    name,
+    age: 25,
+    gender: 'male',
+    heightCm: 172,
+    weightKg: 70,
+    targetWeightKg: 68,
+    goal: 'recomp',
+    activityLevel: 'moderate',
+    equipment: 'full_gym',
+    experienceLevel: 'beginner',
+    trainingSchedule: '4 days/week',
+    dietaryPreference: 'balanced',
+    allergies: '',
+    allergiesList: [],
+    foodDislikes: '',
+    cuisinePreference: 'Global & Indian Fusion',
+    dailyBudget: 'Moderate',
+    cookingTimeMinutes: 30,
+    mealsPerDay: 4,
+    bmr: 1655,
+    tdee: 2565,
+    targetCalories: 2437,
+    proteinGrams: 183,
+    carbsGrams: 274,
+    fatGrams: 68,
+    fiberGrams: 34,
+    waterTargetMl: 2750,
+    bmi: 23.7,
+    bmiCategory: 'Normal'
+  });
+}
 
-const todayIso = new Date().toISOString().split('T')[0];
+export const DEFAULT_PROFILE: UserProfile = createFreshProfile('User');
 
-export const DEFAULT_FOOD_LOGS: FoodLogEntry[] = [
-  {
-    id: 'starter-breakfast',
-    mealType: 'breakfast',
-    name: 'Protein Oats & Berries Bowl',
-    calories: 440,
-    protein: 32,
-    carbs: 54,
-    fat: 10,
-    fiber: 9,
-    timestamp: `${todayIso}T08:30:00.000Z`,
-    healthScore: 92,
-    dietaryTags: ['High Protein', 'High Fiber'],
-    source: 'verified_db'
-  },
-  {
-    id: 'starter-lunch',
-    mealType: 'lunch',
-    name: 'Grilled Chicken & Quinoa Power Plate',
-    calories: 610,
-    protein: 52,
-    carbs: 58,
-    fat: 17,
-    fiber: 8,
-    timestamp: `${todayIso}T13:15:00.000Z`,
-    healthScore: 95,
-    dietaryTags: ['Lean Protein', 'Balanced'],
-    source: 'verified_db'
-  }
-];
+export const DEFAULT_FOOD_LOGS: FoodLogEntry[] = [];
 
 export const DEFAULT_WATER_REMINDERS: WaterReminder[] = [
   { id: 'wr-1', time: '09:00', label: 'Morning Hydration', enabled: true },
@@ -82,21 +55,15 @@ export const DEFAULT_WATER_REMINDERS: WaterReminder[] = [
   { id: 'wr-4', time: '20:30', label: 'Evening Wind-Down', enabled: false }
 ];
 
-export const DEFAULT_WEIGHT_LOGS: WeightLogEntry[] = [
-  { id: 'wl-1', date: '2026-11-15', weightKg: 78.4, bmi: 25.6, note: 'Baseline' },
-  { id: 'wl-2', date: '2026-11-22', weightKg: 77.8, bmi: 25.4 },
-  { id: 'wl-3', date: '2026-11-29', weightKg: 77.1, bmi: 25.2 },
-  { id: 'wl-4', date: '2026-12-06', weightKg: 76.5, bmi: 25.0 },
-  { id: 'wl-5', date: todayIso, weightKg: 76.0, bmi: 24.8, note: 'On track' }
-];
+export const DEFAULT_WEIGHT_LOGS: WeightLogEntry[] = [];
 
 export const DEFAULT_STREAKS: StreakState = {
-  currentStreak: 5,
-  longestStreak: 12,
-  xp: 640,
-  level: 4,
-  lastActiveDate: todayIso,
-  weeklyActiveDays: [true, true, true, true, true, false, false]
+  currentStreak: 0,
+  longestStreak: 0,
+  xp: 0,
+  level: 1,
+  lastActiveDate: '',
+  weeklyActiveDays: [false, false, false, false, false, false, false]
 };
 
 export const DEFAULT_MILESTONES: Milestone[] = [
@@ -105,8 +72,7 @@ export const DEFAULT_MILESTONES: Milestone[] = [
     title: 'First Fuel Logged',
     description: 'Log your first meal in NutriPulse AI.',
     xpReward: 100,
-    unlocked: true,
-    unlockedAt: todayIso,
+    unlocked: false,
     icon: 'Flame'
   },
   {

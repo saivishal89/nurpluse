@@ -1,0 +1,397 @@
+import { useEffect, useState } from 'react';
+import { Activity, Check, Flame, RotateCcw, Target, Utensils } from 'lucide-react';
+import { DietaryPreference, FitnessGoal, UserProfile } from '../types';
+import {
+  calculateBMI,
+  calculateBMR,
+  calculateMacros,
+  calculateTargetCalories,
+  calculateTDEE,
+  recomputeProfileTargets
+} from '../utils/calculator';
+
+interface BmiCaloriePlannerProps {
+  profile: UserProfile;
+  onSaveProfile: (updated: UserProfile) => void;
+}
+
+export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerProps) {
+  const [heightCm, setHeightCm] = useState(profile.heightCm);
+  const [weightKg, setWeightKg] = useState(profile.weightKg);
+  const [targetWeightKg, setTargetWeightKg] = useState(profile.targetWeightKg);
+  const [goal, setGoal] = useState<FitnessGoal>(profile.goal);
+  const [diet, setDiet] = useState<DietaryPreference>(profile.dietaryPreference);
+  const [eatCalories, setEatCalories] = useState(profile.targetCalories);
+  const [burnCalories, setBurnCalories] = useState(
+    profile.dailyBurnTarget ?? Math.max(250, profile.tdee - Math.round(profile.bmr * 1.2))
+  );
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  useEffect(() => {
+    setHeightCm(profile.heightCm);
+    setWeightKg(profile.weightKg);
+    setTargetWeightKg(profile.targetWeightKg);
+    setGoal(profile.goal);
+    setDiet(profile.dietaryPreference);
+    setEatCalories(profile.targetCalories);
+    setBurnCalories(
+      profile.dailyBurnTarget ?? Math.max(250, profile.tdee - Math.round(profile.bmr * 1.2))
+    );
+  }, [profile]);
+
+  const bmr = calculateBMR(weightKg, heightCm, profile.age, profile.gender);
+  const sedentaryBurn = Math.round(bmr * 1.2);
+  const totalDailyBurn = sedentaryBurn + Math.max(0, burnCalories);
+  const tdeeFromActivity = calculateTDEE(bmr, profile.activityLevel);
+
+  const { bmi, category, healthyRangeKg } = calculateBMI(weightKg, heightCm);
+  const { bmi: targetBmi } = calculateBMI(targetWeightKg, heightCm);
+  const macros = calculateMacros(eatCalories, diet, goal);
+
+  // Position marker on BMI scale (15 to 35)
+  const bmiMarkerPct = Math.min(100, Math.max(0, ((bmi - 15) / 20) * 100));
+
+  const netBalance = eatCalories - totalDailyBurn; // negative = deficit, positive = surplus
+  const weeklyChangeKg = Number(((netBalance * 7) / 7700).toFixed(2));
+  const weightDelta = Number((targetWeightKg - weightKg).toFixed(1));
+  const estimatedWeeks =
+    weeklyChangeKg !== 0 && Math.sign(weeklyChangeKg) === Math.sign(weightDelta) && weightDelta !== 0
+      ? Math.ceil(Math.abs(weightDelta / weeklyChangeKg))
+      : null;
+
+  const applyPreset = (presetGoal: FitnessGoal) => {
+    setGoal(presetGoal);
+    const recommendedBurn =
+      presetGoal === 'shred' ? 400 : presetGoal === 'build_muscle' ? 300 : presetGoal === 'endurance' ? 500 : 300;
+    const projectedTdee = sedentaryBurn + recommendedBurn;
+    const recommendedEat = calculateTargetCalories(projectedTdee, presetGoal, profile.gender);
+    setBurnCalories(recommendedBurn);
+    setEatCalories(recommendedEat);
+  };
+
+  const handleSave = () => {
+    const updated = recomputeProfileTargets({
+      ...profile,
+      heightCm,
+      weightKg,
+      targetWeightKg,
+      goal,
+      dietaryPreference: diet,
+      customCalories: eatCalories,
+      dailyBurnTarget: burnCalories
+    });
+    onSaveProfile(updated);
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 2500);
+  };
+
+  const handleResetAuto = () => {
+    const resetProfile = recomputeProfileTargets({
+      ...profile,
+      heightCm,
+      weightKg,
+      targetWeightKg,
+      goal,
+      dietaryPreference: diet,
+      customCalories: null,
+      dailyBurnTarget: undefined
+    });
+    onSaveProfile(resetProfile);
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 2500);
+  };
+
+  const categoryColor =
+    category === 'Normal'
+      ? 'text-emerald-600'
+      : category === 'Underweight'
+        ? 'text-cyan-600'
+        : category === 'Overweight'
+          ? 'text-amber-600'
+          : 'text-rose-600';
+
+  return (
+    <div className="glass-card rounded-[28px] p-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <Activity className="w-5 h-5 text-blue-600" />
+            BMI & Calorie Burn / Eat Planner
+          </h3>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Adjust your BMI biometrics, daily food intake, and workout burn to fix your diet plan.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleResetAuto}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-semibold"
+            title="Reset to auto Mifflin-St Jeor targets"
+          >
+            <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+            Auto
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full neu-btn-primary text-xs font-semibold transition-all"
+          >
+            <Check className="w-3.5 h-3.5" />
+            {savedNotice ? 'Diet Plan Saved!' : 'Fix My Diet & Save'}
+          </button>
+        </div>
+      </div>
+
+      {/* Top Row: BMI Gauge + Live Biometric Inputs */}
+      <div className="grid lg:grid-cols-2 gap-5">
+        <div className="inset-surface rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="text-xs font-medium text-slate-500">Current BMI</div>
+              <div className="flex items-baseline gap-2 mt-0.5">
+                <span className="text-3xl font-bold font-mono-num text-slate-900">{bmi}</span>
+                <span className={`text-xs font-bold ${categoryColor}`}>{category}</span>
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-[11px] text-slate-500">Healthy Weight</div>
+              <div className="text-xs font-mono-num font-bold text-emerald-600">
+                {healthyRangeKg[0]} – {healthyRangeKg[1]} kg
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Target BMI: <span className="font-mono-num font-semibold text-blue-600">{targetBmi}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* WHO BMI Bar */}
+          <div className="space-y-1.5">
+            <div className="relative h-3 rounded-full overflow-hidden flex">
+              <div className="w-[17.5%] bg-cyan-400" title="Underweight (<18.5)" />
+              <div className="w-[32.5%] bg-emerald-400" title="Normal (18.5-24.9)" />
+              <div className="w-[25%] bg-amber-400" title="Overweight (25-29.9)" />
+              <div className="w-[25%] bg-rose-400" title="Obese (30+)" />
+              <div
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-4 h-4 rounded-full bg-white border-2 border-blue-600 shadow-md transition-all"
+                style={{ left: `${bmiMarkerPct}%` }}
+              />
+            </div>
+            <div className="flex justify-between text-[10px] font-mono-num text-slate-500">
+              <span>15</span>
+              <span>18.5</span>
+              <span>25</span>
+              <span>30</span>
+              <span>35+</span>
+            </div>
+          </div>
+
+          {/* Height / Weight / Target Weight Inputs */}
+          <div className="grid grid-cols-3 gap-2.5 pt-1">
+            <div>
+              <label className="text-[11px] font-medium text-slate-500 block mb-1">Height (cm)</label>
+              <input
+                type="number"
+                min={100}
+                max={240}
+                value={heightCm}
+                onChange={(e) => setHeightCm(Number(e.target.value) || 170)}
+                className="w-full px-3 py-1.5 rounded-xl bg-white/80 border border-slate-200 text-xs font-mono-num font-semibold text-slate-800"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-medium text-slate-500 block mb-1">Weight (kg)</label>
+              <input
+                type="number"
+                step="0.1"
+                min={30}
+                max={250}
+                value={weightKg}
+                onChange={(e) => setWeightKg(Number(e.target.value) || 70)}
+                className="w-full px-3 py-1.5 rounded-xl bg-white/80 border border-slate-200 text-xs font-mono-num font-semibold text-slate-800"
+              />
+            </div>
+            <div>
+              <label className="text-[11px] font-medium text-slate-500 block mb-1">Goal (kg)</label>
+              <input
+                type="number"
+                step="0.1"
+                min={30}
+                max={250}
+                value={targetWeightKg}
+                onChange={(e) => setTargetWeightKg(Number(e.target.value) || 68)}
+                className="w-full px-3 py-1.5 rounded-xl bg-white/80 border border-slate-200 text-xs font-mono-num font-semibold text-blue-600"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Diet Mode & Goal Presets */}
+        <div className="inset-surface rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div className="space-y-2.5">
+            <div className="text-xs font-semibold text-slate-700 flex items-center gap-1.5">
+              <Target className="w-3.5 h-3.5 text-blue-600" />
+              Choose Goal Preset (Auto-Balances Eat & Burn)
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {[
+                { id: 'shred' as FitnessGoal, label: 'Fat Loss' },
+                { id: 'recomp' as FitnessGoal, label: 'Recomp' },
+                { id: 'maintenance' as FitnessGoal, label: 'Maintain' },
+                { id: 'build_muscle' as FitnessGoal, label: 'Muscle Gain' }
+              ].map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => applyPreset(p.id)}
+                  className={`py-2 px-2.5 rounded-xl text-xs font-semibold transition-all ${
+                    goal === p.id ? 'neu-btn-primary' : 'neu-btn-soft text-slate-600'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div>
+              <label className="text-[11px] font-medium text-slate-500 block mb-1">Diet Style</label>
+              <select
+                value={diet}
+                onChange={(e) => setDiet(e.target.value as DietaryPreference)}
+                className="w-full px-3 py-2 rounded-xl bg-white/80 border border-slate-200 text-xs font-semibold text-slate-800"
+              >
+                <option value="balanced">Balanced (30P / 45C / 25F)</option>
+                <option value="high_protein">High Protein (35P / 40C / 25F)</option>
+                <option value="low_carb">Low Carb (35P / 25C / 40F)</option>
+                <option value="keto">Keto (25P / 5C / 70F)</option>
+                <option value="vegetarian">Vegetarian (28P / 48C / 24F)</option>
+                <option value="eggetarian">Eggetarian (28P / 48C / 24F)</option>
+                <option value="vegan">Vegan (28P / 48C / 24F)</option>
+                <option value="mediterranean">Mediterranean (28P / 44C / 28F)</option>
+              </select>
+            </div>
+            <div className="rounded-xl bg-white/70 border border-white px-3 py-2 flex flex-col justify-center">
+              <div className="text-[10px] text-slate-500">Resting BMR · Activity TDEE</div>
+              <div className="text-xs font-mono-num font-bold text-slate-800 mt-0.5">
+                {bmr} kcal · {tdeeFromActivity} kcal
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bottom Row: Calories to Eat vs Calories to Burn Sliders */}
+      <div className="grid lg:grid-cols-3 gap-5">
+        {/* Calories to Eat */}
+        <div className="inset-surface rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <Utensils className="w-4 h-4 text-blue-600" />
+              Calories to Eat
+            </span>
+            <span className="text-base font-bold font-mono-num text-blue-600">
+              {eatCalories} kcal
+            </span>
+          </div>
+          <input
+            type="range"
+            min={1200}
+            max={4000}
+            step={50}
+            value={eatCalories}
+            onChange={(e) => setEatCalories(Number(e.target.value))}
+            className="w-full accent-blue-600"
+          />
+          <div className="grid grid-cols-4 gap-1.5 text-center pt-1">
+            <div className="rounded-xl bg-white/75 py-1.5">
+              <div className="text-xs font-mono-num font-bold text-blue-600">{macros.proteinGrams}g</div>
+              <div className="text-[10px] text-slate-500">Protein</div>
+            </div>
+            <div className="rounded-xl bg-white/75 py-1.5">
+              <div className="text-xs font-mono-num font-bold text-indigo-600">{macros.carbsGrams}g</div>
+              <div className="text-[10px] text-slate-500">Carbs</div>
+            </div>
+            <div className="rounded-xl bg-white/75 py-1.5">
+              <div className="text-xs font-mono-num font-bold text-cyan-600">{macros.fatGrams}g</div>
+              <div className="text-[10px] text-slate-500">Fat</div>
+            </div>
+            <div className="rounded-xl bg-white/75 py-1.5">
+              <div className="text-xs font-mono-num font-bold text-emerald-600">{macros.fiberGrams}g</div>
+              <div className="text-[10px] text-slate-500">Fiber</div>
+            </div>
+          </div>
+        </div>
+
+        {/* Calories to Burn */}
+        <div className="inset-surface rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <Flame className="w-4 h-4 text-cyan-600" />
+              Calories to Burn (Workout)
+            </span>
+            <span className="text-base font-bold font-mono-num text-cyan-600">
+              {burnCalories} kcal
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={1000}
+            step={25}
+            value={burnCalories}
+            onChange={(e) => setBurnCalories(Number(e.target.value))}
+            className="w-full accent-cyan-500"
+          />
+          <div className="text-[11px] text-slate-500 space-y-1 pt-1">
+            <div>
+              Total Daily Burn: <span className="font-mono-num font-bold text-slate-800">{totalDailyBurn} kcal</span>{' '}
+              <span className="text-[10px]">({sedentaryBurn} base + {burnCalories} exercise)</span>
+            </div>
+            <div>
+              Approx. activity: <span className="font-semibold text-slate-700">~{Math.round(burnCalories / 8)} min brisk walk / training</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Net Balance & Goal Forecast */}
+        <div className="inset-surface rounded-2xl p-5 flex flex-col justify-between space-y-3">
+          <div>
+            <div className="text-xs font-bold text-slate-800">Daily Net Balance</div>
+            <div
+              className={`text-2xl font-bold font-mono-num mt-1 ${
+                netBalance < 0 ? 'text-emerald-600' : netBalance > 0 ? 'text-blue-600' : 'text-slate-800'
+              }`}
+            >
+              {netBalance > 0 ? `+${netBalance}` : netBalance} kcal/day
+            </div>
+            <div className="text-xs text-slate-500 mt-0.5">
+              {netBalance < 0
+                ? `Calorie deficit (${Math.abs(weeklyChangeKg)} kg/week loss)`
+                : netBalance > 0
+                  ? `Calorie surplus (+${weeklyChangeKg} kg/week gain)`
+                  : 'Maintenance equilibrium'}
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-white/75 px-3.5 py-2.5 text-xs text-slate-600">
+            {weightDelta === 0 ? (
+              <span>You are already at your target weight ({targetWeightKg} kg).</span>
+            ) : estimatedWeeks ? (
+              <span>
+                Estimated <strong className="font-mono-num text-blue-600">{estimatedWeeks} weeks</strong> to reach{' '}
+                <strong className="font-mono-num">{targetWeightKg} kg</strong>.
+              </span>
+            ) : (
+              <span>
+                Adjust Eat or Burn to align your deficit/surplus with your {targetWeightKg} kg goal.
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

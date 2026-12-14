@@ -11,7 +11,7 @@ import {
   Trophy,
   UserCircle2
 } from 'lucide-react';
-import type { User } from 'firebase/auth';
+import type { AuthUser } from '../utils/auth';
 import { ActiveTab, StreakState, UserProfile } from '../types';
 import { PWAInstallButton } from './PWAInstallButton';
 import { GoogleAuthButton } from './GoogleAuthButton';
@@ -24,7 +24,7 @@ interface HeaderProps {
   waterConsumedMl: number;
   unreadNotifications: number;
   isPWAInstalled: boolean;
-  authUser: User | null;
+  authUser: AuthUser | null;
   onOpenProfile: () => void;
   onOpenNotifications: () => void;
   onOpenInstallModal: () => void;
@@ -61,7 +61,7 @@ export function Header({
   const waterPct = Math.min(100, Math.round((waterConsumedMl / Math.max(profile.waterTargetMl, 1)) * 100));
 
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-white/10 bg-[#090d16]/85 backdrop-blur-xl">
+    <header className="no-print sticky top-0 z-40 border-b border-white/70 bg-[#ebf0f7]/85 backdrop-blur-xl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="h-16 flex items-center justify-between gap-3">
           {/* Brand */}
@@ -69,14 +69,14 @@ export function Header({
             onClick={() => onSelectTab('dashboard')}
             className="flex items-center gap-2.5 text-left group"
           >
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#ff5708] to-[#ff8533] flex items-center justify-center shadow-lg shadow-[#ff5708]/25">
+            <div className="w-10 h-10 rounded-2xl neu-btn-primary flex items-center justify-center">
               <Flame className="w-5 h-5 text-white" />
             </div>
             <div>
-              <div className="font-bold text-base tracking-tight text-white leading-none">
-                NutriPulse <span className="text-[#4edea3]">AI</span>
+              <div className="font-bold text-base tracking-tight text-slate-900 leading-none">
+                NutriPulse <span className="text-blue-600">AI</span>
               </div>
-              <div className="text-[11px] text-slate-400 mt-0.5 hidden sm:block">
+              <div className="text-[11px] text-slate-500 mt-0.5 hidden sm:block">
                 {profile.targetCalories} kcal · {profile.dietaryPreference.replace('_', ' ')}
               </div>
             </div>
@@ -86,19 +86,19 @@ export function Header({
           <div className="flex items-center gap-2">
             <button
               onClick={() => onSelectTab('streaks')}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#ff5708]/10 border border-[#ff5708]/25 text-xs font-mono-num text-[#ff884d]"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-mono-num text-blue-600 font-semibold"
               title="Current Streak"
             >
-              <Flame className="w-3.5 h-3.5 text-[#ff5708]" />
+              <Flame className="w-3.5 h-3.5 text-blue-600" />
               <span>{streaks.currentStreak}d</span>
             </button>
 
             <button
               onClick={() => onSelectTab('water')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#4cd7f6]/10 border border-[#4cd7f6]/25 text-xs font-mono-num text-[#4cd7f6]"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-mono-num text-cyan-600 font-semibold"
               title="Daily Hydration"
             >
-              <Droplets className="w-3.5 h-3.5" />
+              <Droplets className="w-3.5 h-3.5 text-cyan-500" />
               <span>{waterPct}%</span>
             </button>
 
@@ -115,12 +115,12 @@ export function Header({
 
             <button
               onClick={onOpenNotifications}
-              className="relative p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 transition-colors"
+              className="relative p-2.5 rounded-2xl neu-btn-soft text-slate-600 transition-all"
               aria-label="Notifications"
             >
               <Bell className="w-4 h-4" />
               {unreadNotifications > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#ff5708] text-[10px] font-bold text-white flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full neu-btn-primary text-[10px] font-bold flex items-center justify-center">
                   {unreadNotifications > 9 ? '9+' : unreadNotifications}
                 </span>
               )}
@@ -128,27 +128,27 @@ export function Header({
 
             <button
               onClick={onOpenProfile}
-              className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 transition-colors"
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-semibold text-slate-700 transition-all"
             >
-              <UserCircle2 className="w-4 h-4 text-[#4edea3]" />
+              <UserCircle2 className="w-4 h-4 text-blue-600" />
               <span className="hidden md:inline">{profile.name}</span>
             </button>
           </div>
         </div>
 
-        {/* Desktop Navigation Strip */}
-        <nav className="hidden md:flex items-center gap-1 pb-3 overflow-x-auto">
-          <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-white/[0.03] border border-white/[0.06]">
+        {/* Desktop Navigation Tiles */}
+        <nav className="hidden md:flex items-center gap-1.5 pb-3 overflow-x-auto">
+          <div className="inline-flex items-center gap-1.5 p-1.5 rounded-2xl inset-surface">
             {NAV_ITEMS.map(({ id, label, icon: Icon }) => {
               const active = activeTab === id;
               return (
                 <button
                   key={id}
                   onClick={() => onSelectTab(id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
                     active
-                      ? 'bg-[#ff5708] text-white shadow-sm shadow-[#ff5708]/30'
-                      : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.05]'
+                      ? 'neu-btn-primary'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />

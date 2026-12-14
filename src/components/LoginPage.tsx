@@ -1,16 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertCircle,
-  ArrowRight,
   CheckCircle2,
+  Eye,
+  EyeOff,
   Flame,
-  Lock,
   Mail,
   ShieldCheck,
   User as UserIcon
 } from 'lucide-react';
 import {
-  isFirebaseConfigured,
   sendPasswordReset,
   signInWithEmail,
   signInWithGoogle,
@@ -26,11 +25,19 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
 
-  const firebaseReady = isFirebaseConfigured();
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get('auth_error');
+    if (authError) {
+      setError(`Google Sign-In failed: ${authError}`);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,180 +80,168 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
       <div className="w-full max-w-md space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#ff5708] to-[#ff8533] flex items-center justify-center mx-auto shadow-lg shadow-[#ff5708]/25">
+          <div className="w-12 h-12 rounded-2xl neu-btn-primary flex items-center justify-center mx-auto">
             <Flame className="w-6 h-6 text-white" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            NutriPulse <span className="text-[#4edea3]">AI</span>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            NutriPulse <span className="text-blue-600">AI</span>
           </h1>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             Personalized AI nutrition coaching, meal scanning & workout tracking
           </p>
         </div>
 
-        {/* Auth Card */}
-        <div className="glass-card rounded-2xl p-6 space-y-5">
-          {!firebaseReady && (
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-200 flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <div>
-                <div className="font-semibold">Firebase Config Required</div>
-                <p className="text-amber-200/80 mt-0.5">
-                  Paste your Firebase Web app credentials into <code>firebase-applet-config.json</code> to enable live sign-in, or continue in Local Guest Mode below.
-                </p>
+        {/* Soft Neumorphic Auth Card */}
+        <div className="glass-card rounded-[28px] p-7 space-y-5">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-semibold text-slate-800">
+              {mode === 'signin' ? 'Login' : mode === 'signup' ? 'Create Account' : 'Reset Password'}
+            </h2>
+            {mode !== 'reset' && (
+              <div className="inline-flex p-1 rounded-full inset-surface text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signin');
+                    setError(null);
+                  }}
+                  className={`px-3 py-1 rounded-full transition-all ${
+                    mode === 'signin' ? 'neu-btn-primary' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Login
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('signup');
+                    setError(null);
+                  }}
+                  className={`px-3 py-1 rounded-full transition-all ${
+                    mode === 'signup' ? 'neu-btn-primary' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Sign Up
+                </button>
               </div>
-            </div>
-          )}
-
-          {/* Mode Tabs */}
-          {mode !== 'reset' && (
-            <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#0a0e17] border border-white/[0.06]">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('signin');
-                  setError(null);
-                }}
-                className={`py-2 rounded-lg text-xs font-semibold transition-colors ${
-                  mode === 'signin'
-                    ? 'bg-[#ff5708] text-white'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Sign In
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('signup');
-                  setError(null);
-                }}
-                className={`py-2 rounded-lg text-xs font-semibold transition-colors ${
-                  mode === 'signup'
-                    ? 'bg-[#ff5708] text-white'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Create Account
-              </button>
-            </div>
-          )}
+            )}
+          </div>
 
           {error && (
-            <div className="p-3 rounded-xl bg-rose-950/60 border border-rose-500/35 text-xs text-rose-200 flex items-start gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {info && (
-            <div className="p-3 rounded-xl bg-emerald-950/60 border border-emerald-500/35 text-xs text-emerald-200 flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-[#4edea3] shrink-0 mt-0.5" />
+            <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 flex items-start gap-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
               <span>{info}</span>
             </div>
           )}
 
-          {/* Email / Password Form */}
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          {/* Underline-style inputs matching UI Kit */}
+          <form onSubmit={handleSubmit} className="space-y-4 pt-1">
             {mode === 'signup' && (
-              <div>
-                <label className="text-xs text-slate-400 block mb-1">Full Name</label>
-                <div className="relative">
-                  <UserIcon className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Alex Sharma"
-                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#ff5708]/60"
-                  />
-                </div>
+              <div className="relative border-b border-slate-300/80 focus-within:border-blue-500 transition-colors pb-1.5">
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Full Name"
+                  className="w-full pr-8 py-1.5 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                />
+                <UserIcon className="w-4 h-4 text-slate-400 absolute right-1 top-2" />
               </div>
             )}
 
-            <div>
-              <label className="text-xs text-slate-400 block mb-1">Email Address</label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#ff5708]/60"
-                />
-              </div>
+            <div className="relative border-b border-slate-300/80 focus-within:border-blue-500 transition-colors pb-1.5">
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="username@mail.com"
+                className="w-full pr-8 py-1.5 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
+              />
+              <Mail className="w-4 h-4 text-slate-400 absolute right-1 top-2" />
             </div>
 
             {mode !== 'reset' && (
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs text-slate-400">Password</label>
-                  {mode === 'signin' && (
+              <div className="space-y-2">
+                <div className="relative border-b border-slate-300/80 focus-within:border-blue-500 transition-colors pb-1.5">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password"
+                    className="w-full pr-8 py-1.5 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="text-slate-400 hover:text-slate-600 absolute right-1 top-2"
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+
+                {mode === 'signin' && (
+                  <div className="text-left">
                     <button
                       type="button"
                       onClick={() => {
                         setMode('reset');
                         setError(null);
                       }}
-                      className="text-[11px] text-[#4cd7f6] hover:underline"
+                      className="text-xs text-slate-500 hover:text-blue-600 underline underline-offset-2"
                     >
-                      Forgot password?
+                      Forget Password?
                     </button>
-                  )}
-                </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                  <input
-                    type="password"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#ff5708]/60"
-                  />
-                </div>
+                  </div>
+                )}
               </div>
             )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 rounded-xl bg-[#ff5708] hover:opacity-95 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 transition-opacity disabled:opacity-50"
-            >
-              <span>
+            <div className="pt-2 flex justify-center">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 rounded-full neu-btn-primary text-sm font-semibold transition-all disabled:opacity-50"
+              >
                 {loading
                   ? 'Please wait...'
                   : mode === 'signin'
                     ? 'Sign In'
                     : mode === 'signup'
-                      ? 'Create Account'
+                      ? 'Sign Up'
                       : 'Send Reset Link'}
-              </span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
+              </button>
+            </div>
 
             {mode === 'reset' && (
               <button
                 type="button"
                 onClick={() => setMode('signin')}
-                className="w-full text-xs text-slate-400 hover:text-white py-1"
+                className="w-full text-xs text-slate-500 hover:text-slate-800 py-1"
               >
-                Back to Sign In
+                Back to Login
               </button>
             )}
           </form>
 
           {/* Divider */}
-          <div className="relative flex items-center py-1">
-            <div className="flex-grow border-t border-white/10" />
-            <span className="shrink mx-3 text-[11px] uppercase tracking-wider text-slate-500">
+          <div className="relative flex items-center py-0.5">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="shrink mx-3 text-[11px] uppercase tracking-wider text-slate-400">
               or
             </span>
-            <div className="flex-grow border-t border-white/10" />
+            <div className="flex-grow border-t border-slate-200" />
           </div>
 
           {/* Google Sign-In */}
@@ -254,7 +249,7 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
             type="button"
             onClick={handleGoogle}
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-sm font-medium text-white inline-flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50"
+            className="w-full py-2.5 px-4 rounded-full neu-btn-soft text-sm font-medium inline-flex items-center justify-center gap-2.5 transition-all disabled:opacity-50"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -281,14 +276,14 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
           <button
             type="button"
             onClick={onContinueAsGuest}
-            className="w-full py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-[#4edea3] transition-colors"
+            className="w-full py-1.5 rounded-full text-xs font-medium text-slate-500 hover:text-blue-600 transition-colors"
           >
             Continue in Local Guest Mode →
           </button>
         </div>
 
         <div className="text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-[#4edea3]" />
+          <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
           <span>Your biometrics & food logs stay private on your device.</span>
         </div>
       </div>

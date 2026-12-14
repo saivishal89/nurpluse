@@ -4,9 +4,8 @@ import { ChatMessage, ChatSession, UserProfile } from '../types';
 
 interface AiNutritionCoachProps {
   profile: UserProfile;
+  userScope: string;
 }
-
-const CHAT_SESSIONS_KEY = 'nutripulse_chat_sessions';
 
 function createFreshSession(profile: UserProfile): ChatSession {
   const now = new Date().toISOString();
@@ -27,10 +26,11 @@ function createFreshSession(profile: UserProfile): ChatSession {
   };
 }
 
-export function AiNutritionCoach({ profile }: AiNutritionCoachProps) {
+export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) {
+  const storageKey = `nutripulse_${userScope}_chat_sessions`;
   const [sessions, setSessions] = useState<ChatSession[]>(() => {
     try {
-      const raw = localStorage.getItem(CHAT_SESSIONS_KEY);
+      const raw = localStorage.getItem(storageKey);
       if (raw) {
         const parsed = JSON.parse(raw) as ChatSession[];
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -50,8 +50,8 @@ export function AiNutritionCoach({ profile }: AiNutritionCoachProps) {
   const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
 
   useEffect(() => {
-    localStorage.setItem(CHAT_SESSIONS_KEY, JSON.stringify(sessions.slice(0, 20)));
-  }, [sessions]);
+    localStorage.setItem(storageKey, JSON.stringify(sessions.slice(0, 20)));
+  }, [sessions, storageKey]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -153,19 +153,19 @@ export function AiNutritionCoach({ profile }: AiNutritionCoachProps) {
   };
 
   return (
-    <div className="glass-card rounded-2xl overflow-hidden flex flex-col h-[72vh] min-h-[520px] relative">
+    <div className="glass-card rounded-[28px] overflow-hidden flex flex-col h-[72vh] min-h-[520px] relative">
       {/* Top Bar */}
-      <div className="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 bg-[#121620]">
+      <div className="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-3 bg-white/60">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl bg-[#4edea3]/15 border border-[#4edea3]/30 flex items-center justify-center">
-            <Bot className="w-4 h-4 text-[#4edea3]" />
+          <div className="w-9 h-9 rounded-2xl neu-btn-primary flex items-center justify-center">
+            <Bot className="w-4 h-4 text-white" />
           </div>
           <div>
-            <div className="text-sm font-bold text-white flex items-center gap-1.5">
+            <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               AI Nutrition Coach
-              <Sparkles className="w-3.5 h-3.5 text-[#4edea3]" />
+              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] text-slate-500">
               Context-aware · {profile.targetCalories} kcal · {profile.dietaryPreference.replace('_', ' ')}
             </div>
           </div>
@@ -174,14 +174,14 @@ export function AiNutritionCoach({ profile }: AiNutritionCoachProps) {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setDrawerOpen((o) => !o)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-slate-200 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-medium transition-all"
           >
-            <History className="w-3.5 h-3.5" />
+            <History className="w-3.5 h-3.5 text-blue-600" />
             History ({sessions.length})
           </button>
           <button
             onClick={handleFreshStart}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#4edea3]/15 hover:bg-[#4edea3]/25 border border-[#4edea3]/30 text-xs font-medium text-[#4edea3] transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full neu-btn-primary text-xs font-semibold transition-all"
           >
             <Plus className="w-3.5 h-3.5" />
             Fresh Start
@@ -191,10 +191,10 @@ export function AiNutritionCoach({ profile }: AiNutritionCoachProps) {
 
       {/* Session Drawer */}
       {drawerOpen && (
-        <div className="absolute top-14 right-4 z-30 w-72 max-h-80 overflow-y-auto glass-card rounded-2xl p-3 shadow-2xl">
+        <div className="absolute top-16 right-4 z-30 w-72 max-h-80 overflow-y-auto glass-card rounded-2xl p-3">
           <div className="flex items-center justify-between mb-2 px-1">
-            <span className="text-xs font-semibold text-slate-300">Chat Sessions</span>
-            <button onClick={() => setDrawerOpen(false)} className="text-slate-400 hover:text-white">
+            <span className="text-xs font-semibold text-slate-600">Chat Sessions</span>
+            <button onClick={() => setDrawerOpen(false)} className="text-slate-400 hover:text-slate-700">
               <X className="w-4 h-4" />
             </button>
           </div>
@@ -206,14 +206,14 @@ export function AiNutritionCoach({ profile }: AiNutritionCoachProps) {
                   setActiveSessionId(s.id);
                   setDrawerOpen(false);
                 }}
-                className={`w-full text-left px-3 py-2 rounded-xl text-xs transition-colors ${
+                className={`w-full text-left px-3 py-2 rounded-xl text-xs transition-all ${
                   s.id === activeSession?.id
-                    ? 'bg-[#4edea3]/15 text-[#4edea3] border border-[#4edea3]/30'
-                    : 'bg-[#0a0e17] text-slate-300 hover:bg-white/5'
+                    ? 'neu-btn-primary'
+                    : 'inset-surface text-slate-700 hover:text-slate-900'
                 }`}
               >
-                <div className="font-medium truncate">{s.title}</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">
+                <div className="font-semibold truncate">{s.title}</div>
+                <div className={`text-[10px] mt-0.5 ${s.id === activeSession?.id ? 'text-blue-100' : 'text-slate-500'}`}>
                   {s.messages.length} messages
                 </div>
               </button>
@@ -223,7 +223,7 @@ export function AiNutritionCoach({ profile }: AiNutritionCoachProps) {
       )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#0a0e17]">
+      <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#e7edf6]/70">
         {activeSession?.messages.map((msg) => {
           const isUser = msg.role === 'user';
           const isError = msg.status === 'error';
@@ -232,17 +232,17 @@ export function AiNutritionCoach({ profile }: AiNutritionCoachProps) {
               <div
                 className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
                   isUser
-                    ? 'bg-[#ff5708] text-white'
+                    ? 'neu-btn-primary'
                     : isError
-                      ? 'bg-rose-950/70 border border-rose-500/40 text-rose-200'
-                      : 'bg-[#121620] border border-white/10 text-slate-200'
+                      ? 'bg-rose-50 border border-rose-200 text-rose-700'
+                      : 'glass-card text-slate-800'
                 }`}
               >
                 <div>{msg.content}</div>
                 {isError && (
                   <button
                     onClick={() => retryLastUserMessage(msg.id)}
-                    className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-xs font-medium text-rose-100"
+                    className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-xs font-semibold text-rose-700"
                   >
                     <RefreshCw className="w-3 h-3" />
                     Retry
@@ -254,7 +254,7 @@ export function AiNutritionCoach({ profile }: AiNutritionCoachProps) {
         })}
         {isSending && (
           <div className="flex justify-start">
-            <div className="bg-[#121620] border border-white/10 rounded-2xl px-4 py-3 text-xs text-[#4edea3]">
+            <div className="glass-card rounded-2xl px-4 py-3 text-xs font-medium text-blue-600">
               Thinking with your nutrition profile...
             </div>
           </div>
@@ -268,19 +268,19 @@ export function AiNutritionCoach({ profile }: AiNutritionCoachProps) {
           e.preventDefault();
           sendMessage(input);
         }}
-        className="p-3.5 border-t border-white/10 bg-[#121620] flex items-center gap-2"
+        className="p-3.5 border-t border-slate-200/80 bg-white/60 flex items-center gap-2.5"
       >
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask for high-protein meal swaps, macro adjustments, or pre-workout fuel..."
-          className="flex-1 px-4 py-2.5 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-[#4edea3]/50"
+          className="flex-1 px-4 py-2.5 rounded-full neu-input text-sm placeholder:text-slate-400"
         />
         <button
           type="submit"
           disabled={isSending || !input.trim()}
-          className="p-2.5 rounded-xl bg-[#4edea3] text-[#090d16] font-semibold disabled:opacity-40 hover:opacity-90 transition-opacity"
+          className="p-3 rounded-full neu-btn-primary disabled:opacity-40 transition-all"
         >
           <Send className="w-4 h-4" />
         </button>

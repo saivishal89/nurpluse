@@ -53,6 +53,8 @@ export interface UserProfile {
   fatGrams: number;
   fiberGrams: number;
   waterTargetMl: number;
+  dailyBurnTarget?: number;
+  customCalories?: number | null;
   bmi: number;
   bmiCategory: 'Underweight' | 'Normal' | 'Overweight' | 'Obese';
 }

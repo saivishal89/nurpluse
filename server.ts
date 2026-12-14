@@ -2,11 +2,93 @@ import 'dotenv/config';
 import express, { Request, Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const SESSION_COOKIE_NAME = 'nutripulse_session';
+const OAUTH_STATE_COOKIE = 'nutripulse_oauth_state';
+let cachedOpenAIModel: string | null = null;
+
+interface AuthSessionUser {
+  uid: string;
+  displayName: string;
+  email: string;
+  photoURL?: string;
+}
+
+function getGoogleOAuthConfig(req?: Request) {
+  const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  if (!clientId || !clientSecret) return null;
+
+  const baseOrigin =
+    process.env.APP_URL?.trim().replace(/\/+$/, '') ||
+    (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`);
+
+  return {
+    clientId,
+    clientSecret,
+    redirectUri: process.env.GOOGLE_REDIRECT_URI?.trim() || `${baseOrigin}/api/auth/google/callback`
+  };
+}
+
+function getSessionSecret(): string {
+  return (
+    process.env.SESSION_SECRET?.trim() ||
+    process.env.GOOGLE_CLIENT_SECRET?.trim() ||
+    process.env.LLM_API_KEY?.trim() ||
+    'nutripulse-local-dev-secret'
+  );
+}
+
+function parseCookies(req: Request): Record<string, string> {
+  const raw = req.headers.cookie;
+  if (!raw) return {};
+  const result: Record<string, string> = {};
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    const val = decodeURIComponent(part.slice(idx + 1).trim());
+    result[key] = val;
+  }
+  return result;
+}
+
+function signSessionToken(user: AuthSessionUser): string {
+  const payload = Buffer.from(JSON.stringify({ user, exp: Date.now() + 7 * 86400 * 1000 })).toString(
+    'base64url'
+  );
+  const sig = crypto.createHmac('sha256', getSessionSecret()).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function verifySessionToken(token: string | undefined): AuthSessionUser | null {
+  if (!token || !token.includes('.')) return null;
+  const [payload, sig] = token.split('.');
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(payload)
+    .digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      user?: AuthSessionUser;
+      exp?: number;
+    };
+    if (!decoded.user || !decoded.exp || decoded.exp < Date.now()) return null;
+    return decoded.user;
+  } catch {
+    return null;
+  }
+}
 
 app.use(express.json({ limit: '15mb' }));
 
@@ -45,6 +127,182 @@ function getGenAIClient(): GoogleGenAI | null {
     return null;
   }
   return new GoogleGenAI({ apiKey });
+}
+
+function getOpenAICompatConfig(): { baseUrl: string; apiKey: string } | null {
+  const baseUrl = process.env.LLM_BASE_URL?.trim().replace(/\/+$/, '');
+  const apiKey = process.env.LLM_API_KEY?.trim();
+  if (!baseUrl || !apiKey) return null;
+  return { baseUrl, apiKey };
+}
+
+async function resolveOpenAIModel(baseUrl: string, apiKey: string): Promise<string> {
+  const explicit = process.env.LLM_MODEL?.trim();
+  if (explicit) return explicit;
+  if (cachedOpenAIModel) return cachedOpenAIModel;
+
+  try {
+    const res = await fetch(`${baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${apiKey}` }
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { data?: Array<{ id?: string }> };
+      const firstId = data?.data?.[0]?.id?.trim();
+      if (firstId) {
+        cachedOpenAIModel = firstId;
+        return firstId;
+      }
+    }
+  } catch {
+    // Fall back to default model identifier if /models listing isn't supported
+  }
+  return 'default';
+}
+
+function parseJsonResponse<T>(raw: string): T {
+  const cleaned = raw
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  try {
+    return JSON.parse(cleaned) as T;
+  } catch {
+    const firstBrace = cleaned.indexOf('{');
+    const lastBrace = cleaned.lastIndexOf('}');
+    if (firstBrace !== -1 && lastBrace > firstBrace) {
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as T;
+    }
+    throw new Error('AI returned invalid JSON.');
+  }
+}
+
+interface AICompletionInput {
+  systemInstruction?: string;
+  messages: Array<{ role: 'user' | 'assistant'; content: string }>;
+  image?: { base64: string; mimeType: string };
+  temperature?: number;
+  jsonMode?: boolean;
+}
+
+class HttpStatusError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function runAICompletion(input: AICompletionInput): Promise<string> {
+  const openAIConfig = getOpenAICompatConfig();
+  if (openAIConfig) {
+    const { baseUrl, apiKey } = openAIConfig;
+    const model = await resolveOpenAIModel(baseUrl, apiKey);
+
+    const openAIMessages: Array<{ role: string; content: unknown }> = [];
+    if (input.systemInstruction) {
+      openAIMessages.push({ role: 'system', content: input.systemInstruction });
+    }
+
+    input.messages.forEach((m, idx) => {
+      const isLastUser = idx === input.messages.length - 1 && m.role === 'user';
+      if (isLastUser && input.image) {
+        openAIMessages.push({
+          role: 'user',
+          content: [
+            { type: 'text', text: m.content },
+            {
+              type: 'image_url',
+              image_url: { url: `data:${input.image.mimeType};base64,${input.image.base64}` }
+            }
+          ]
+        });
+      } else {
+        openAIMessages.push({ role: m.role, content: m.content });
+      }
+    });
+
+    const executeChat = async (withResponseFormat: boolean) => {
+      const body: Record<string, unknown> = {
+        model,
+        messages: openAIMessages,
+        temperature: input.temperature ?? 0.7
+      };
+      if (withResponseFormat) {
+        body.response_format = { type: 'json_object' };
+      }
+
+      return fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify(body)
+      });
+    };
+
+    let response = await executeChat(Boolean(input.jsonMode));
+    if (!response.ok && input.jsonMode && response.status === 400) {
+      response = await executeChat(false);
+    }
+
+    const payload = (await response.json().catch(() => ({}))) as {
+      error?: { message?: string } | string;
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+
+    if (!response.ok) {
+      const errMsg =
+        typeof payload?.error === 'string'
+          ? payload.error
+          : payload?.error?.message || `LLM provider failed (${response.status})`;
+      throw new HttpStatusError(response.status, errMsg);
+    }
+
+    const text = payload?.choices?.[0]?.message?.content?.trim();
+    if (!text) {
+      throw new HttpStatusError(500, 'AI provider returned an empty response.');
+    }
+    return text;
+  }
+
+  const ai = getGenAIClient();
+  if (!ai) {
+    throw new HttpStatusError(
+      503,
+      'No AI provider configured. Set LLM_BASE_URL + LLM_API_KEY or GEMINI_API_KEY in .env.'
+    );
+  }
+
+  const contents = input.messages.map((m, idx) => {
+    const isLastUser = idx === input.messages.length - 1 && m.role === 'user';
+    const parts: Array<Record<string, unknown>> = [];
+    if (isLastUser && input.image) {
+      parts.push({ inlineData: { data: input.image.base64, mimeType: input.image.mimeType } });
+    }
+    parts.push({ text: m.content });
+    return {
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts
+    };
+  });
+
+  const response = await ai.models.generateContent({
+    model: GEMINI_MODEL,
+    contents,
+    config: {
+      ...(input.systemInstruction ? { systemInstruction: input.systemInstruction } : {}),
+      ...(input.jsonMode ? { responseMimeType: 'application/json' } : {}),
+      temperature: input.temperature ?? 0.7
+    }
+  });
+
+  const text = response.text?.trim();
+  if (!text) {
+    throw new HttpStatusError(500, 'AI returned an empty response.');
+  }
+  return text;
 }
 
 function extractHttpStatus(err: unknown): number {
@@ -87,44 +345,27 @@ function buildCoachSystemInstruction(profile: Record<string, unknown> = {}): str
 }
 
 app.post('/api/chat', async (req: Request, res: Response) => {
-  const ai = getGenAIClient();
-  if (!ai) {
-    res.status(503).json({
-      error: 'GEMINI_API_KEY is missing or unconfigured on the server. Add it to .env to enable AI coaching.'
-    });
-    return;
-  }
-
   try {
     const { messages = [], profile = {}, conversationId = 'default' } = req.body || {};
     const recentMessages = Array.isArray(messages) ? messages.slice(-12) : [];
 
-    const contents = recentMessages
+    const validMessages = recentMessages
       .filter((m: { content?: string }) => typeof m?.content === 'string' && m.content.trim().length > 0)
       .map((m: { role?: string; content: string }) => ({
-        role: m.role === 'assistant' || m.role === 'model' ? 'model' : 'user',
-        parts: [{ text: m.content }]
+        role: (m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user') as 'user' | 'assistant',
+        content: m.content
       }));
 
-    if (contents.length === 0) {
+    if (validMessages.length === 0) {
       res.status(400).json({ error: 'No valid messages provided.' });
       return;
     }
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents,
-      config: {
-        systemInstruction: buildCoachSystemInstruction(profile),
-        temperature: 0.7
-      }
+    const reply = await runAICompletion({
+      systemInstruction: buildCoachSystemInstruction(profile),
+      messages: validMessages,
+      temperature: 0.7
     });
-
-    const reply = response.text?.trim();
-    if (!reply) {
-      res.status(500).json({ error: 'AI returned an empty response.' });
-      return;
-    }
 
     res.json({
       reply,
@@ -139,14 +380,6 @@ app.post('/api/chat', async (req: Request, res: Response) => {
 });
 
 app.post('/api/analyze-meal', async (req: Request, res: Response) => {
-  const ai = getGenAIClient();
-  if (!ai) {
-    res.status(503).json({
-      error: 'GEMINI_API_KEY is missing or unconfigured on the server. Add it to .env to enable photo analysis.'
-    });
-    return;
-  }
-
   try {
     const { imageBase64, mimeType = 'image/jpeg', notes = '' } = req.body || {};
     if (!imageBase64 || typeof imageBase64 !== 'string') {
@@ -181,30 +414,14 @@ Return ONLY valid JSON matching this exact schema:
   "nutritionInsights": "string (concise actionable insight)"
 }`;
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            { inlineData: { data: cleanBase64, mimeType } },
-            { text: prompt }
-          ]
-        }
-      ],
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.3
-      }
+    const raw = await runAICompletion({
+      messages: [{ role: 'user', content: prompt }],
+      image: { base64: cleanBase64, mimeType },
+      temperature: 0.3,
+      jsonMode: true
     });
 
-    const raw = response.text?.trim();
-    if (!raw) {
-      res.status(500).json({ error: 'Empty analysis returned from Gemini.' });
-      return;
-    }
-
-    const parsed = JSON.parse(raw);
+    const parsed = parseJsonResponse(raw);
     res.json(parsed);
   } catch (err) {
     const status = extractHttpStatus(err);
@@ -214,14 +431,6 @@ Return ONLY valid JSON matching this exact schema:
 });
 
 app.post('/api/generate-meal-plan', async (req: Request, res: Response) => {
-  const ai = getGenAIClient();
-  if (!ai) {
-    res.status(503).json({
-      error: 'GEMINI_API_KEY is missing or unconfigured on the server. Add it to .env to generate AI meal plans.'
-    });
-    return;
-  }
-
   try {
     const { profile = {} } = req.body || {};
     const allergies = Array.isArray(profile.allergiesList) && profile.allergiesList.length > 0
@@ -278,22 +487,13 @@ Return ONLY valid JSON matching:
   ]
 }`;
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.6
-      }
+    const raw = await runAICompletion({
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.6,
+      jsonMode: true
     });
 
-    const raw = response.text?.trim();
-    if (!raw) {
-      res.status(500).json({ error: 'Empty meal plan returned from Gemini.' });
-      return;
-    }
-
-    const parsed = JSON.parse(raw);
+    const parsed = parseJsonResponse(raw);
     res.json(parsed);
   } catch (err) {
     const status = extractHttpStatus(err);
@@ -303,14 +503,6 @@ Return ONLY valid JSON matching:
 });
 
 app.post('/api/generate-workout-plan', async (req: Request, res: Response) => {
-  const ai = getGenAIClient();
-  if (!ai) {
-    res.status(503).json({
-      error: 'GEMINI_API_KEY is missing or unconfigured on the server. Add it to .env to generate AI workout plans.'
-    });
-    return;
-  }
-
   try {
     const { profile = {} } = req.body || {};
     const prompt = `Generate a personalized 7-day workout split (including active recovery/rest days) for this user:
@@ -347,28 +539,144 @@ Return ONLY valid JSON matching:
   ]
 }`;
 
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.5
-      }
+    const raw = await runAICompletion({
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.5,
+      jsonMode: true
     });
 
-    const raw = response.text?.trim();
-    if (!raw) {
-      res.status(500).json({ error: 'Empty workout plan returned from Gemini.' });
-      return;
-    }
-
-    const parsed = JSON.parse(raw);
+    const parsed = parseJsonResponse(raw);
     res.json(parsed);
   } catch (err) {
     const status = extractHttpStatus(err);
     const message = err instanceof Error ? err.message : 'Workout plan generation failed.';
     res.status(status).json({ error: message });
   }
+});
+
+// Google OAuth 2.0 endpoints
+app.get('/api/auth/me', (req: Request, res: Response) => {
+  const cookies = parseCookies(req);
+  const user = verifySessionToken(cookies[SESSION_COOKIE_NAME]);
+  const oauth = getGoogleOAuthConfig(req);
+  res.json({
+    authenticated: Boolean(user),
+    googleOAuthConfigured: Boolean(oauth),
+    user
+  });
+});
+
+app.get('/api/auth/google', (req: Request, res: Response) => {
+  const oauth = getGoogleOAuthConfig(req);
+  if (!oauth) {
+    res.status(503).send('Google OAuth is not configured on the server.');
+    return;
+  }
+
+  const state = crypto.randomBytes(16).toString('hex');
+  res.cookie(OAUTH_STATE_COOKIE, state, {
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: 10 * 60 * 1000
+  });
+
+  const params = new URLSearchParams({
+    client_id: oauth.clientId,
+    redirect_uri: oauth.redirectUri,
+    response_type: 'code',
+    scope: 'openid email profile',
+    access_type: 'online',
+    prompt: 'select_account',
+    state
+  });
+
+  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
+});
+
+app.get('/api/auth/google/callback', async (req: Request, res: Response) => {
+  const oauth = getGoogleOAuthConfig(req);
+  if (!oauth) {
+    res.redirect('/?auth_error=oauth_not_configured');
+    return;
+  }
+
+  const { code, state, error } = req.query;
+  const cookies = parseCookies(req);
+
+  if (error || typeof code !== 'string') {
+    res.redirect(`/?auth_error=${encodeURIComponent(String(error || 'missing_code'))}`);
+    return;
+  }
+
+  if (!state || state !== cookies[OAUTH_STATE_COOKIE]) {
+    res.redirect('/?auth_error=invalid_state');
+    return;
+  }
+
+  try {
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: oauth.clientId,
+        client_secret: oauth.clientSecret,
+        redirect_uri: oauth.redirectUri,
+        grant_type: 'authorization_code'
+      }).toString()
+    });
+
+    const tokenData = (await tokenRes.json()) as {
+      access_token?: string;
+      error?: string;
+      error_description?: string;
+    };
+
+    if (!tokenRes.ok || !tokenData.access_token) {
+      res.redirect(
+        `/?auth_error=${encodeURIComponent(tokenData.error_description || tokenData.error || 'token_exchange_failed')}`
+      );
+      return;
+    }
+
+    const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` }
+    });
+
+    const profile = (await userRes.json()) as {
+      sub?: string;
+      name?: string;
+      email?: string;
+      picture?: string;
+    };
+
+    if (!userRes.ok || !profile.sub || !profile.email) {
+      res.redirect('/?auth_error=userinfo_failed');
+      return;
+    }
+
+    const sessionToken = signSessionToken({
+      uid: `google:${profile.sub}`,
+      displayName: profile.name || profile.email.split('@')[0],
+      email: profile.email,
+      photoURL: profile.picture
+    });
+
+    res.clearCookie(OAUTH_STATE_COOKIE);
+    res.cookie(SESSION_COOKIE_NAME, sessionToken, {
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+    res.redirect('/');
+  } catch {
+    res.redirect('/?auth_error=oauth_callback_exception');
+  }
+});
+
+app.post('/api/auth/logout', (_req: Request, res: Response) => {
+  res.clearCookie(SESSION_COOKIE_NAME);
+  res.json({ ok: true });
 });
 
 async function startServer() {

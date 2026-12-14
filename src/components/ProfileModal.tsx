@@ -22,7 +22,20 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
   const [allergyInput, setAllergyInput] = useState(profile.allergiesList.join(', '));
 
   const updateField = <K extends keyof UserProfile>(key: K, value: UserProfile[K]) => {
-    setDraft((prev) => recomputeProfileTargets({ ...prev, [key]: value }));
+    const resetsCalories =
+      key === 'age' ||
+      key === 'gender' ||
+      key === 'heightCm' ||
+      key === 'weightKg' ||
+      key === 'goal' ||
+      key === 'activityLevel';
+    setDraft((prev) =>
+      recomputeProfileTargets({
+        ...prev,
+        [key]: value,
+        ...(resetsCalories ? { customCalories: null } : {})
+      })
+    );
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -42,32 +55,32 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="glass-card rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
+    <div className="fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-sm flex items-center justify-center p-4">
+      <div className="glass-card rounded-[28px] w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
         <div className="flex items-center justify-between mb-5">
-          <h2 className="text-lg font-bold text-white">Biometrics & Nutrition Profile</h2>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400">
-            <X className="w-5 h-5" />
+          <h2 className="text-lg font-bold text-slate-900">Biometrics & Nutrition Profile</h2>
+          <button onClick={onClose} className="p-2 rounded-full neu-btn-soft text-slate-500 hover:text-slate-800">
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Live Mifflin-St Jeor Preview */}
-        <div className="inset-surface rounded-xl p-4 mb-5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+        <div className="inset-surface rounded-2xl p-4 mb-5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
           <div>
-            <div className="text-[11px] text-slate-400">BMR</div>
-            <div className="font-mono-num font-bold text-white">{draft.bmr} kcal</div>
+            <div className="text-[11px] text-slate-500">BMR</div>
+            <div className="font-mono-num font-bold text-slate-800">{draft.bmr} kcal</div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-400">TDEE</div>
-            <div className="font-mono-num font-bold text-white">{draft.tdee} kcal</div>
+            <div className="text-[11px] text-slate-500">TDEE</div>
+            <div className="font-mono-num font-bold text-slate-800">{draft.tdee} kcal</div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-400">Daily Target</div>
-            <div className="font-mono-num font-bold text-[#ff5708]">{draft.targetCalories} kcal</div>
+            <div className="text-[11px] text-slate-500">Daily Target</div>
+            <div className="font-mono-num font-bold text-blue-600">{draft.targetCalories} kcal</div>
           </div>
           <div>
-            <div className="text-[11px] text-slate-400">BMI</div>
-            <div className="font-mono-num font-bold text-[#4edea3]">
+            <div className="text-[11px] text-slate-500">BMI</div>
+            <div className="font-mono-num font-bold text-emerald-600">
               {draft.bmi} ({draft.bmiCategory})
             </div>
           </div>
@@ -76,29 +89,29 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Name</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Name</label>
               <input
                 type="text"
                 value={draft.name}
                 onChange={(e) => updateField('name', e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm"
               />
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Age</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Age</label>
               <input
                 type="number"
                 value={draft.age}
                 onChange={(e) => updateField('age', Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm font-mono-num text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm font-mono-num"
               />
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Gender</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Gender</label>
               <select
                 value={draft.gender}
                 onChange={(e) => updateField('gender', e.target.value as Gender)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm"
               >
                 <option value="male">Male</option>
                 <option value="female">Female</option>
@@ -109,43 +122,43 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
 
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Height (cm)</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Height (cm)</label>
               <input
                 type="number"
                 value={draft.heightCm}
                 onChange={(e) => updateField('heightCm', Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm font-mono-num text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm font-mono-num"
               />
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Current Weight (kg)</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Current Weight (kg)</label>
               <input
                 type="number"
                 step="0.1"
                 value={draft.weightKg}
                 onChange={(e) => updateField('weightKg', Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm font-mono-num text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm font-mono-num"
               />
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Target Weight (kg)</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Target Weight (kg)</label>
               <input
                 type="number"
                 step="0.1"
                 value={draft.targetWeightKg}
                 onChange={(e) => updateField('targetWeightKg', Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm font-mono-num text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm font-mono-num"
               />
             </div>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Fitness Goal</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Fitness Goal</label>
               <select
                 value={draft.goal}
                 onChange={(e) => updateField('goal', e.target.value as FitnessGoal)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm"
               >
                 <option value="shred">Fat Loss / Shred</option>
                 <option value="recomp">Body Recomposition</option>
@@ -156,11 +169,11 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
               </select>
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Activity Level</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Activity Level</label>
               <select
                 value={draft.activityLevel}
                 onChange={(e) => updateField('activityLevel', e.target.value as ActivityLevel)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm"
               >
                 <option value="sedentary">Sedentary (1.2x)</option>
                 <option value="light">Lightly Active (1.375x)</option>
@@ -173,11 +186,11 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
 
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Dietary Mode</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Dietary Mode</label>
               <select
                 value={draft.dietaryPreference}
                 onChange={(e) => updateField('dietaryPreference', e.target.value as DietaryPreference)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm"
               >
                 <option value="balanced">Balanced</option>
                 <option value="high_protein">High Protein</option>
@@ -190,11 +203,11 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
               </select>
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Equipment</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Equipment</label>
               <select
                 value={draft.equipment}
                 onChange={(e) => updateField('equipment', e.target.value as EquipmentType)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm"
               >
                 <option value="full_gym">Full Gym</option>
                 <option value="home_dumbbells">Home Dumbbells</option>
@@ -203,11 +216,11 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
               </select>
             </div>
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Experience</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Experience</label>
               <select
                 value={draft.experienceLevel}
                 onChange={(e) => updateField('experienceLevel', e.target.value as ExperienceLevel)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm"
               >
                 <option value="beginner">Beginner</option>
                 <option value="intermediate">Intermediate</option>
@@ -218,16 +231,16 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
 
           <div className="grid sm:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-slate-400 block mb-1">Cuisine Preference</label>
+              <label className="text-xs font-medium text-slate-600 block mb-1">Cuisine Preference</label>
               <input
                 type="text"
                 value={draft.cuisinePreference}
                 onChange={(e) => updateField('cuisinePreference', e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-white/10 text-sm text-white"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm"
               />
             </div>
             <div>
-              <label className="text-xs text-rose-300 block mb-1">
+              <label className="text-xs font-medium text-rose-600 block mb-1">
                 Strict Allergens (comma-separated)
               </label>
               <input
@@ -235,22 +248,22 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
                 value={allergyInput}
                 onChange={(e) => setAllergyInput(e.target.value)}
                 placeholder="e.g. peanuts, shellfish, dairy"
-                className="w-full px-3 py-2 rounded-xl bg-[#0a0e17] border border-rose-500/30 text-sm text-white placeholder:text-slate-500"
+                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm placeholder:text-slate-400"
               />
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
+          <div className="flex justify-end gap-3 pt-4 border-t border-slate-200/80">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-white/10 text-xs font-medium text-slate-200"
+              className="px-4 py-2 rounded-full neu-btn-soft text-xs font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-[#ff5708] text-white text-xs font-semibold"
+              className="px-5 py-2 rounded-full neu-btn-primary text-xs font-semibold"
             >
               Save & Recalculate Targets
             </button>

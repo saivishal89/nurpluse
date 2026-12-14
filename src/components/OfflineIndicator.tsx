@@ -21,8 +21,8 @@ export function OfflineIndicator() {
   if (!isOffline) return null;
 
   return (
-    <div className="no-print bg-rose-500/15 border-b border-rose-500/30 text-rose-200 px-4 py-1.5 text-xs flex items-center justify-center gap-2">
-      <WifiOff className="w-3.5 h-3.5 text-rose-400" />
+    <div className="no-print bg-rose-50 border-b border-rose-200 text-rose-700 px-4 py-1.5 text-xs flex items-center justify-center gap-2">
+      <WifiOff className="w-3.5 h-3.5 text-rose-500" />
       <span>Offline mode active — local logs & database work normally; AI features require connection.</span>
     </div>
   );
