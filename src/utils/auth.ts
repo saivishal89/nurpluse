@@ -90,12 +90,18 @@ export async function fetchAuthStatus(): Promise<{
   user: AuthUser | null;
   googleOAuthConfigured: boolean;
   serverNeedsRestart?: boolean;
+  statusCode?: number;
 }> {
   try {
     const res = await fetch(apiUrl('/api/auth/me'), { credentials: 'include' });
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
-      return { user: null, googleOAuthConfigured: false, serverNeedsRestart: true };
+      return {
+        user: null,
+        googleOAuthConfigured: false,
+        serverNeedsRestart: true,
+        statusCode: res.status
+      };
     }
     if (res.ok) {
       const data = (await res.json()) as {
@@ -108,6 +114,12 @@ export async function fetchAuthStatus(): Promise<{
         googleOAuthConfigured: Boolean(data.googleOAuthConfigured)
       };
     }
+    return {
+      user: null,
+      googleOAuthConfigured: false,
+      serverNeedsRestart: true,
+      statusCode: res.status
+    };
   } catch {
     // Fall back if offline
   }
@@ -133,8 +145,16 @@ export async function signInWithGoogle(): Promise<void> {
 
   const status = await fetchAuthStatus();
   if (status.serverNeedsRestart) {
+    const isLocalHost =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    if (import.meta.env.DEV || isLocalHost) {
+      throw new Error(
+        "Server restart required: press Ctrl + C in PowerShell, run 'npm run dev' again, and hard-refresh (Ctrl+Shift+R)."
+      );
+    }
     throw new Error(
-      "Server restart required: press Ctrl + C in PowerShell, run 'npm run dev' again, and hard-refresh (Ctrl+Shift+R)."
+      `Google Sign-In backend returned HTTP ${status.statusCode || 500}. Add VITE_SUPABASE_URL + VITE_SUPABASE_PUBLISHABLE_KEY (or GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET) in Vercel Environment Variables and redeploy.`
     );
   }
   if (status.googleOAuthConfigured) {

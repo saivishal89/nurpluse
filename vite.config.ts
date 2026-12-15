@@ -20,6 +20,9 @@ export default defineConfig({
       ],
       manifest: false,
       workbox: {
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,webmanifest,json}'],
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
