@@ -24,9 +24,16 @@ function getGoogleOAuthConfig(req?: Request) {
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return null;
 
+  const vercelOrigin = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '';
+  const reqOrigin = req
+    ? `${(req.headers['x-forwarded-proto'] as string) || req.protocol}://${req.get('host')}`
+    : '';
+
   const baseOrigin =
     process.env.APP_URL?.trim().replace(/\/+$/, '') ||
-    (req ? `${req.protocol}://${req.get('host')}` : `http://localhost:${PORT}`);
+    reqOrigin ||
+    vercelOrigin ||
+    `http://localhost:${PORT}`;
 
   return {
     clientId,
@@ -682,9 +689,11 @@ app.get('/api/auth/google/callback', async (req: Request, res: Response) => {
     });
 
     res.clearCookie(OAUTH_STATE_COOKIE);
+    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
     res.cookie(SESSION_COOKIE_NAME, sessionToken, {
       httpOnly: true,
       sameSite: 'lax',
+      secure: isHttps,
       maxAge: 7 * 24 * 60 * 60 * 1000
     });
     res.redirect('/');
@@ -721,7 +730,11 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}
+
+export default app;

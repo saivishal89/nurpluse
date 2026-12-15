@@ -16,6 +16,7 @@
     "@capacitor/android": "^9.2.0",
     "@capacitor/core": "^9.2.0",
     "@google/genai": "^1.0.0",
+    "@supabase/supabase-js": "^2.120.1",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "firebase": "^11.4.0",

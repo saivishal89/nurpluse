@@ -12,6 +12,7 @@ import {
 } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
 import { apiUrl, isNativeApp } from './api';
+import { getSupabaseClient } from './supabase';
 
 export interface AuthUser {
   uid: string;
@@ -116,8 +117,18 @@ export async function fetchAuthStatus(): Promise<{
 export async function signInWithGoogle(): Promise<void> {
   if (isNativeApp()) {
     throw new Error(
-      'Google Sign-In is blocked inside Android WebViews by Google security policy. Please Sign Up / Login with Email & Password (or Local Guest Mode) in the mobile app, or open http://localhost:3000 in Chrome on PC for Google Sign-In.'
+      'Google Sign-In is blocked inside Android WebViews by Google security policy. Please Sign Up / Login with Email & Password (or Local Guest Mode) in the mobile app, or open the web app in Chrome for Google Sign-In.'
     );
+  }
+
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin }
+    });
+    if (error) throw error;
+    return;
   }
 
   const status = await fetchAuthStatus();
@@ -144,6 +155,25 @@ export async function signInWithGoogle(): Promise<void> {
 
 export async function signInWithEmail(email: string, password: string): Promise<AuthUser> {
   const cleanEmail = email.trim().toLowerCase();
+
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: cleanEmail,
+      password
+    });
+    if (error) throw error;
+    if (!data.user) throw new Error('Sign in failed.');
+    return {
+      uid: data.user.id,
+      displayName:
+        (data.user.user_metadata?.full_name as string | undefined) ||
+        cleanEmail.split('@')[0],
+      email: data.user.email ?? cleanEmail,
+      photoURL: (data.user.user_metadata?.avatar_url as string | undefined) ?? null
+    };
+  }
+
   const app = getFirebaseApp();
   if (app) {
     const auth = getAuth(app);
@@ -178,6 +208,28 @@ export async function signUpWithEmail(
 ): Promise<AuthUser> {
   const cleanEmail = email.trim().toLowerCase();
   const cleanName = name.trim() || cleanEmail.split('@')[0];
+
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase.auth.signUp({
+      email: cleanEmail,
+      password,
+      options: {
+        data: { full_name: cleanName },
+        emailRedirectTo: window.location.origin
+      }
+    });
+    if (error) throw error;
+    if (!data.user) throw new Error('Account creation failed.');
+    if (!data.session) {
+      throw new Error('Account created! Please check your email inbox to confirm before signing in.');
+    }
+    return {
+      uid: data.user.id,
+      displayName: cleanName,
+      email: data.user.email ?? cleanEmail
+    };
+  }
 
   const app = getFirebaseApp();
   if (app) {
@@ -218,6 +270,15 @@ export async function signUpWithEmail(
 }
 
 export async function sendPasswordReset(email: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: window.location.origin
+    });
+    if (error) throw error;
+    return;
+  }
+
   const app = getFirebaseApp();
   if (app) {
     const auth = getAuth(app);
@@ -228,6 +289,11 @@ export async function sendPasswordReset(email: string): Promise<void> {
 }
 
 export async function signOutAccount(): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    await supabase.auth.signOut().catch(() => {});
+  }
+
   await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' }).catch(() => {});
   setLocalSessionUser(null);
 
@@ -241,8 +307,47 @@ export async function signOutAccount(): Promise<void> {
 export function subscribeAuthState(callback: (user: AuthUser | null) => void): () => void {
   let cancelled = false;
   let firebaseUnsub: (() => void) | null = null;
+  let supabaseUnsub: (() => void) | null = null;
+
+  const mapSupabaseUser = (u: {
+    id: string;
+    email?: string;
+    user_metadata?: Record<string, unknown>;
+  }): AuthUser => ({
+    uid: u.id,
+    displayName:
+      (u.user_metadata?.full_name as string | undefined) ||
+      (u.user_metadata?.name as string | undefined) ||
+      u.email?.split('@')[0] ||
+      'User',
+    email: u.email ?? null,
+    photoURL: (u.user_metadata?.avatar_url as string | undefined) ?? null
+  });
 
   const emitCombined = async () => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { data } = await supabase.auth.getSession();
+      if (cancelled) return;
+      if (data.session?.user) {
+        callback(mapSupabaseUser(data.session.user));
+      } else {
+        callback(getLocalSessionUser());
+      }
+      if (!supabaseUnsub) {
+        const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+          if (cancelled) return;
+          if (session?.user) {
+            callback(mapSupabaseUser(session.user));
+          } else {
+            callback(getLocalSessionUser());
+          }
+        });
+        supabaseUnsub = () => listener.subscription.unsubscribe();
+      }
+      return;
+    }
+
     const serverStatus = await fetchAuthStatus();
     if (cancelled) return;
     if (serverStatus.user) {
@@ -285,5 +390,6 @@ export function subscribeAuthState(callback: (user: AuthUser | null) => void): (
     cancelled = true;
     window.removeEventListener(AUTH_CHANGE_EVENT, onLocalAuthChange);
     firebaseUnsub?.();
+    supabaseUnsub?.();
   };
 }
