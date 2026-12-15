@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { X } from 'lucide-react';
+import { LogIn, LogOut, UserCircle2, X } from 'lucide-react';
+import type { AuthUser } from '../utils/auth';
 import {
   ActivityLevel,
   DietaryPreference,
@@ -13,11 +14,21 @@ import { recomputeProfileTargets } from '../utils/calculator';
 
 interface ProfileModalProps {
   profile: UserProfile;
+  authUser?: AuthUser | null;
   onSave: (updated: UserProfile) => void;
+  onOpenLogin?: () => void;
+  onSignOut?: () => Promise<void>;
   onClose: () => void;
 }
 
-export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
+export function ProfileModal({
+  profile,
+  authUser,
+  onSave,
+  onOpenLogin,
+  onSignOut,
+  onClose
+}: ProfileModalProps) {
   const [draft, setDraft] = useState<UserProfile>(() => recomputeProfileTargets(profile));
   const [allergyInput, setAllergyInput] = useState(profile.allergiesList.join(', '));
 
@@ -55,34 +66,87 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/35 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="glass-card rounded-[28px] w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6">
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="text-lg font-bold text-slate-900">Biometrics & Nutrition Profile</h2>
-          <button onClick={onClose} className="p-2 rounded-full neu-btn-soft text-slate-500 hover:text-slate-800">
-            <X className="w-4 h-4" />
-          </button>
+    <div className="fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+      <div className="glass-card rounded-t-[28px] sm:rounded-[28px] w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-5">
+        {/* Mobile Drag Handle */}
+        <div className="w-12 h-1.5 rounded-full bg-slate-300 mx-auto sm:hidden" />
+
+        {/* Profile Header */}
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            {authUser?.photoURL ? (
+              <img
+                src={authUser.photoURL}
+                alt={profile.name}
+                className="w-11 h-11 rounded-full object-cover border-2 border-white shadow-sm shrink-0"
+              />
+            ) : (
+              <div className="w-11 h-11 rounded-full neu-btn-primary text-white flex items-center justify-center shrink-0">
+                <UserCircle2 className="w-6 h-6" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate">
+                {draft.name || 'Biometrics Profile'}
+              </h2>
+              <p className="text-xs text-slate-500 truncate">
+                {authUser?.email || 'Local Guest Session'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {authUser ? (
+              onSignOut && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onSignOut();
+                    onClose();
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-semibold text-slate-700"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  Sign Out
+                </button>
+              )
+            ) : (
+              onOpenLogin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenLogin();
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-semibold text-blue-600"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  Sign In
+                </button>
+              )
+            )}
+            <button onClick={onClose} className="p-2 rounded-full neu-btn-soft text-slate-500 hover:text-slate-800">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Live Mifflin-St Jeor Preview */}
-        <div className="inset-surface rounded-2xl p-4 mb-5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-          <div>
-            <div className="text-[11px] text-slate-500">BMR</div>
-            <div className="font-mono-num font-bold text-slate-800">{draft.bmr} kcal</div>
+        <div className="grid grid-cols-3 gap-2.5 text-center">
+          <div className="inset-surface rounded-2xl p-3">
+            <div className="text-[11px] font-semibold text-slate-500">BMR</div>
+            <div className="font-mono-num font-bold text-slate-900 text-sm sm:text-base mt-0.5">{draft.bmr}</div>
+            <div className="text-[10px] font-mono-num text-slate-500">kcal</div>
           </div>
-          <div>
-            <div className="text-[11px] text-slate-500">TDEE</div>
-            <div className="font-mono-num font-bold text-slate-800">{draft.tdee} kcal</div>
+          <div className="inset-surface rounded-2xl p-3">
+            <div className="text-[11px] font-semibold text-slate-500">TDEE</div>
+            <div className="font-mono-num font-bold text-slate-900 text-sm sm:text-base mt-0.5">{draft.tdee}</div>
+            <div className="text-[10px] font-mono-num text-slate-500">kcal</div>
           </div>
-          <div>
-            <div className="text-[11px] text-slate-500">Daily Target</div>
-            <div className="font-mono-num font-bold text-blue-600">{draft.targetCalories} kcal</div>
-          </div>
-          <div>
-            <div className="text-[11px] text-slate-500">BMI</div>
-            <div className="font-mono-num font-bold text-emerald-600">
-              {draft.bmi} ({draft.bmiCategory})
-            </div>
+          <div className="inset-surface rounded-2xl p-3">
+            <div className="text-[11px] font-semibold text-blue-600">Target · BMI {draft.bmi}</div>
+            <div className="font-mono-num font-bold text-blue-600 text-sm sm:text-base mt-0.5">{draft.targetCalories}</div>
+            <div className="text-[10px] font-mono-num text-emerald-600 font-semibold">{draft.bmiCategory}</div>
           </div>
         </div>
 
@@ -257,15 +321,15 @@ export function ProfileModal({ profile, onSave, onClose }: ProfileModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-full neu-btn-soft text-xs font-semibold"
+              className="px-4 py-2.5 rounded-full neu-btn-soft text-xs font-semibold"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-full neu-btn-primary text-xs font-semibold"
+              className="flex-1 sm:flex-none px-5 py-2.5 rounded-full neu-btn-primary text-xs font-semibold"
             >
-              Save & Recalculate Targets
+              Save Biometrics &amp; Recalculate
             </button>
           </div>
         </form>

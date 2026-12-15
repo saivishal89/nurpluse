@@ -58,14 +58,14 @@ export function WorkoutPlanner({
     }
   };
 
-  const incrementSet = (exerciseId: string) => {
+  const toggleSetNumber = (exerciseId: string, setNum: number) => {
     const next: WeeklyWorkoutPlan = {
       ...workoutPlan,
       days: workoutPlan.days.map((day, di) => {
         if (di !== selectedDayIdx) return day;
         const updatedExercises = day.exercises.map((ex) => {
           if (ex.id !== exerciseId) return ex;
-          const nextSets = ex.completedSets >= ex.sets ? 0 : ex.completedSets + 1;
+          const nextSets = setNum === ex.completedSets ? setNum - 1 : setNum;
           if (nextSets > ex.completedSets && ex.restSeconds > 0) {
             setRestSeconds(ex.restSeconds);
           }
@@ -83,118 +83,159 @@ export function WorkoutPlanner({
     onUpdateWorkoutPlan(next);
   };
 
-  return (
-    <div className="space-y-6">
-      <div className="glass-card rounded-[28px] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <Dumbbell className="w-5 h-5 text-blue-600" />
-              {workoutPlan.splitName}
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Equipment: {profile.equipment.replace('_', ' ')} · Level: {profile.experienceLevel}
-            </p>
-          </div>
+  const restMins = String(Math.floor(restSeconds / 60)).padStart(2, '0');
+  const restSecs = String(restSeconds % 60).padStart(2, '0');
 
-          <div className="flex items-center gap-3">
-            {restSeconds > 0 && (
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-mono-num font-bold text-blue-600">
-                <Timer className="w-3.5 h-3.5" />
-                Rest: {restSeconds}s
-              </div>
-            )}
-            <button
-              onClick={regenerateSplit}
-              disabled={loading}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full neu-btn-primary text-xs font-semibold disabled:opacity-50"
-            >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              {loading ? 'Generating Split...' : 'Generate AI Split'}
-            </button>
-          </div>
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      {/* Header & AI Split Button */}
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2 truncate">
+            <Dumbbell className="w-5 h-5 text-blue-600 shrink-0" />
+            <span className="truncate">{workoutPlan.splitName}</span>
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5 capitalize">
+            {activeDay ? `${activeDay.focus} · ${activeDay.durationMinutes} min` : `${profile.equipment.replace('_', ' ')} · ${profile.experienceLevel}`}
+          </p>
         </div>
 
-        {error && (
-          <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
-            <span>{error}</span>
-            <button
-              onClick={regenerateSplit}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-100 text-rose-700 font-semibold"
-            >
-              <RefreshCw className="w-3 h-3" />
-              Retry
-            </button>
-          </div>
-        )}
+        <button
+          onClick={regenerateSplit}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full neu-btn-soft text-xs font-semibold text-slate-700 shrink-0 disabled:opacity-50"
+        >
+          {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" /> : <Sparkles className="w-3.5 h-3.5 text-blue-600" />}
+          {loading ? 'Generating...' : 'AI Split'}
+        </button>
+      </div>
 
-        {/* Day Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-2 mb-5">
-          {workoutPlan.days.map((d, idx) => (
+      {error && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            onClick={regenerateSplit}
+            className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-100 text-rose-700 font-semibold shrink-0"
+          >
+            <RefreshCw className="w-3 h-3" />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* 7-Day Workout Split Pills */}
+      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        {workoutPlan.days.map((d, idx) => {
+          const shortFocus = d.isRestDay ? 'Rest' : d.focus.split(/[\s/&]+/)[0] || 'Lift';
+          return (
             <button
               key={d.day}
               onClick={() => setSelectedDayIdx(idx)}
-              className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                idx === selectedDayIdx ? 'neu-btn-primary' : 'neu-btn-soft text-slate-600'
+              className={`rounded-2xl px-3.5 py-2 flex flex-col items-center shrink-0 transition-all ${
+                idx === selectedDayIdx ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-700'
               }`}
             >
-              {d.day}
+              <span className="text-[11px] font-semibold">{d.day.slice(0, 3)}</span>
+              <span
+                className={`text-[10px] font-mono-num ${
+                  idx === selectedDayIdx ? 'text-blue-100' : 'text-slate-500'
+                }`}
+              >
+                {shortFocus}
+              </span>
             </button>
-          ))}
-        </div>
+          );
+        })}
+      </div>
 
-        {activeDay && (
-          <div>
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div>
-                <h3 className="text-base font-bold text-slate-900">{activeDay.focus}</h3>
-                <p className="text-xs text-slate-500 font-mono-num">
-                  {activeDay.durationMinutes} min · ~{activeDay.estimatedCaloriesBurned} kcal burn
-                </p>
-              </div>
+      {/* Sticky Rest Timer Pill Bar */}
+      {restSeconds > 0 && (
+        <div className="sticky top-16 z-20 pt-1">
+          <div className="neu-btn-primary text-white rounded-full px-4 py-2.5 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Timer className="w-4 h-4" />
+              <span className="text-xs font-semibold">Rest Timer Active</span>
             </div>
+            <div className="flex items-center gap-2.5">
+              <span className="font-mono-num font-bold text-sm">
+                {restMins}:{restSecs}
+              </span>
+              <button
+                type="button"
+                onClick={() => setRestSeconds(0)}
+                className="bg-white/20 hover:bg-white/30 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+              >
+                Skip
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
-            {activeDay.isRestDay || activeDay.exercises.length === 0 ? (
-              <div className="inset-surface rounded-2xl p-6 text-center text-sm text-slate-600">
-                Active Recovery & Mobility Day — focus on hydration, light walking, and protein intake.
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {activeDay.exercises.map((ex) => {
-                  const done = ex.completedSets >= ex.sets;
-                  return (
-                    <div
-                      key={ex.id}
-                      className={`inset-surface rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 ${
-                        done ? 'ring-2 ring-emerald-400/60' : ''
-                      }`}
-                    >
+      {/* Exercise Cards with Individual Set Pill Toggles */}
+      {activeDay && (
+        <div>
+          {activeDay.isRestDay || activeDay.exercises.length === 0 ? (
+            <div className="glass-card rounded-[28px] p-6 text-center text-sm text-slate-600">
+              Active Recovery &amp; Mobility Day — focus on hydration, light walking, and protein intake.
+            </div>
+          ) : (
+            <div className="space-y-3.5">
+              {activeDay.exercises.map((ex) => {
+                const done = ex.completedSets >= ex.sets;
+                return (
+                  <article
+                    key={ex.id}
+                    className={`glass-card rounded-[28px] p-5 space-y-3 ${
+                      done ? 'ring-2 ring-emerald-400/70' : ''
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-bold text-sm text-slate-900 flex items-center gap-2">
-                          {done && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
+                        <h3 className="font-semibold text-[15px] text-slate-900 flex items-center gap-1.5">
+                          {done && <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />}
                           {ex.name}
-                        </div>
-                        <div className="text-xs font-mono-num text-slate-500 mt-1">
+                        </h3>
+                        <p className="text-xs font-mono-num text-slate-500 mt-0.5">
                           {ex.sets} sets × {ex.reps} · Rest {ex.restSeconds}s
-                        </div>
+                        </p>
                       </div>
-
-                      <button
-                        onClick={() => incrementSet(ex.id)}
-                        className={`px-4 py-2 rounded-full text-xs font-mono-num font-semibold transition-all ${
-                          done ? 'neu-btn-primary' : 'neu-btn-soft text-slate-700'
+                      <span
+                        className={`inset-surface rounded-full px-2.5 py-0.5 font-mono-num text-xs font-semibold shrink-0 ${
+                          done ? 'text-emerald-600' : 'text-blue-600'
                         }`}
                       >
-                        {ex.completedSets} / {ex.sets} Sets
-                      </button>
+                        {ex.completedSets}/{ex.sets}
+                      </span>
                     </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+
+                    {ex.notes && <p className="text-xs text-slate-500">{ex.notes}</p>}
+
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                      {Array.from({ length: ex.sets }).map((_, idx) => {
+                        const setNum = idx + 1;
+                        const completed = setNum <= ex.completedSets;
+                        return (
+                          <button
+                            key={setNum}
+                            type="button"
+                            onClick={() => toggleSetNumber(ex.id, setNum)}
+                            className={`rounded-full py-1.5 px-2 font-mono-num text-xs font-semibold transition-all ${
+                              completed ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-700'
+                            }`}
+                          >
+                            Set {setNum} {completed ? '✓' : ''}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

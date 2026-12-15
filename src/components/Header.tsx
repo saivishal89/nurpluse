@@ -61,44 +61,48 @@ export function Header({
   const waterPct = Math.min(100, Math.round((waterConsumedMl / Math.max(profile.waterTargetMl, 1)) * 100));
 
   return (
-    <header className="no-print sticky top-0 z-40 border-b border-white/70 bg-[#ebf0f7]/85 backdrop-blur-xl">
+    <header className="no-print sticky top-0 z-40 border-b border-white/80 bg-[#ebf0f7]/85 backdrop-blur-xl">
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="h-16 flex items-center justify-between gap-3">
+        <div className="h-16 flex items-center justify-between gap-2">
           {/* Brand */}
           <button
             onClick={() => onSelectTab('dashboard')}
-            className="flex items-center gap-2.5 text-left group"
+            className="flex items-center gap-2.5 text-left group min-w-0"
           >
-            <div className="w-10 h-10 rounded-2xl neu-btn-primary flex items-center justify-center">
+            <div className="w-10 h-10 rounded-2xl neu-btn-primary flex items-center justify-center shrink-0">
               <Flame className="w-5 h-5 text-white" />
             </div>
-            <div>
-              <div className="font-bold text-base tracking-tight text-slate-900 leading-none">
+            <div className="min-w-0">
+              <div className="font-bold text-[15px] sm:text-base tracking-tight text-slate-900 leading-tight truncate">
                 NutriPulse <span className="text-blue-600">AI</span>
               </div>
-              <div className="text-[11px] text-slate-500 mt-0.5 hidden sm:block">
-                {profile.targetCalories} kcal · {profile.dietaryPreference.replace('_', ' ')}
+              <div className="text-[11px] font-mono-num text-slate-500 mt-0.5 truncate">
+                {profile.targetCalories.toLocaleString()} kcal · {profile.dietaryPreference.replace('_', ' ')}
               </div>
             </div>
           </button>
 
           {/* Status Pills & Actions */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               onClick={() => onSelectTab('streaks')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-mono-num text-blue-600 font-semibold"
-              title="Current Streak"
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono-num font-semibold transition-all ${
+                activeTab === 'streaks' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-800'
+              }`}
+              title="Current Streak & Milestones"
             >
-              <Flame className="w-3.5 h-3.5 text-blue-600" />
+              <Flame className={`w-3.5 h-3.5 ${activeTab === 'streaks' ? 'text-white' : 'text-amber-500'}`} />
               <span>{streaks.currentStreak}d</span>
             </button>
 
             <button
               onClick={() => onSelectTab('water')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-mono-num text-cyan-600 font-semibold"
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono-num font-semibold transition-all ${
+                activeTab === 'water' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-800'
+              }`}
               title="Daily Hydration"
             >
-              <Droplets className="w-3.5 h-3.5 text-cyan-500" />
+              <Droplets className={`w-3.5 h-3.5 ${activeTab === 'water' ? 'text-white' : 'text-blue-600'}`} />
               <span>{waterPct}%</span>
             </button>
 
@@ -107,20 +111,22 @@ export function Header({
               onOpenInstallModal={onOpenInstallModal}
             />
 
-            <GoogleAuthButton
-              user={authUser}
-              onOpenLogin={onOpenLogin}
-              onSignOut={onSignOut}
-            />
+            <div className="hidden sm:flex items-center">
+              <GoogleAuthButton
+                user={authUser}
+                onOpenLogin={onOpenLogin}
+                onSignOut={onSignOut}
+              />
+            </div>
 
             <button
               onClick={onOpenNotifications}
-              className="relative p-2.5 rounded-2xl neu-btn-soft text-slate-600 transition-all"
+              className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full neu-btn-soft text-slate-600 inline-flex items-center justify-center transition-all"
               aria-label="Notifications"
             >
               <Bell className="w-4 h-4" />
               {unreadNotifications > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full neu-btn-primary text-[10px] font-bold flex items-center justify-center">
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] font-mono-num font-bold flex items-center justify-center">
                   {unreadNotifications > 9 ? '9+' : unreadNotifications}
                 </span>
               )}
@@ -128,9 +134,20 @@ export function Header({
 
             <button
               onClick={onOpenProfile}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-semibold text-slate-700 transition-all"
+              className="inline-flex items-center gap-2 rounded-full neu-btn-soft md:px-3 md:py-1.5 text-xs font-semibold text-slate-700 transition-all"
+              aria-label="Open profile"
             >
-              <UserCircle2 className="w-4 h-4 text-blue-600" />
+              {authUser?.photoURL ? (
+                <img
+                  src={authUser.photoURL}
+                  alt={profile.name}
+                  className="w-8 h-8 md:w-6 md:h-6 rounded-full object-cover border border-white shadow-sm"
+                />
+              ) : (
+                <span className="w-8 h-8 md:w-6 md:h-6 rounded-full flex items-center justify-center">
+                  <UserCircle2 className="w-5 h-5 text-blue-600" />
+                </span>
+              )}
               <span className="hidden md:inline">{profile.name}</span>
             </button>
           </div>

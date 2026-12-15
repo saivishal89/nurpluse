@@ -76,114 +76,121 @@ export function MealPrepPlanner({
   const mins = String(Math.floor(timerSeconds / 60)).padStart(2, '0');
   const secs = String(timerSeconds % 60).padStart(2, '0');
 
+  const totalGrocery = mealPlan.groceryList.reduce((acc, c) => acc + c.items.length, 0);
+  const checkedGrocery = mealPlan.groceryList.reduce(
+    (acc, c) => acc + c.items.filter((i) => i.checked).length,
+    0
+  );
+
   return (
-    <div className="space-y-6">
-      <div className="glass-card rounded-[28px] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-5">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-blue-600" />
-              7-Day AI Meal Prep Engine
-            </h2>
-            <p className="text-xs text-slate-500 mt-1">
-              Mode: <span className="font-semibold text-blue-600">{mealPlan.dietaryMode.replace('_', ' ')}</span> · Target:{' '}
-              <span className="font-mono-num font-semibold text-slate-800">{profile.targetCalories}</span> kcal/day
-            </p>
-          </div>
-          <button
-            onClick={regeneratePlan}
-            disabled={loading}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full neu-btn-primary text-xs font-semibold disabled:opacity-50"
-          >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-            {loading ? 'Generating 7-Day Plan...' : 'Regenerate with AI'}
-          </button>
+    <div className="space-y-4 sm:space-y-6">
+      {/* Header & Regenerate */}
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+            <CalendarDays className="w-5 h-5 text-blue-600" />
+            Meals &amp; Prep
+          </h1>
+          <p className="text-xs text-slate-500 mt-0.5 capitalize">
+            7-day {profile.targetCalories} kcal · {mealPlan.dietaryMode.replace('_', ' ')}
+          </p>
         </div>
-
-        {error && (
-          <div className="mb-4 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
-            <span>{error}</span>
-            <button
-              onClick={regeneratePlan}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-100 text-rose-700 font-semibold"
-            >
-              <RefreshCw className="w-3 h-3" />
-              Retry
-            </button>
-          </div>
-        )}
-
-        {/* Day Selector */}
-        <div className="flex gap-2 overflow-x-auto pb-2 mb-5">
-          {mealPlan.days.map((d, idx) => (
-            <button
-              key={d.day}
-              onClick={() => setSelectedDayIndex(idx)}
-              className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                idx === selectedDayIndex ? 'neu-btn-primary' : 'neu-btn-soft text-slate-600'
-              }`}
-            >
-              {d.day}
-            </button>
-          ))}
-        </div>
-
-        {/* Day Meals */}
-        {activeDay && (
-          <div className="grid md:grid-cols-2 gap-4">
-            {activeDay.meals.map((meal) => (
-              <div key={meal.id} className="inset-surface rounded-2xl p-4 flex flex-col justify-between gap-3">
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full neu-btn-soft text-blue-600">
-                      {meal.type}
-                    </span>
-                    <span className="text-xs font-mono-num text-slate-500">{meal.prepTimeMinutes} min</span>
-                  </div>
-                  <h4 className="font-bold text-slate-900 mt-2">{meal.name}</h4>
-                  <p className="text-xs text-slate-500 mt-1">{meal.description}</p>
-                </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-slate-200/70">
-                  <span className="text-xs font-mono-num text-slate-600">
-                    <span className="text-blue-600 font-semibold">{meal.calories} kcal</span> · P {meal.protein}g · C {meal.carbs}g · F {meal.fat}g
-                  </span>
-                  <button
-                    onClick={() => onLogPlannedMeal(meal)}
-                    className="px-3 py-1 rounded-full neu-btn-primary text-xs font-semibold"
-                  >
-                    + Log
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        <button
+          onClick={regeneratePlan}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full neu-btn-primary text-xs font-semibold disabled:opacity-50 shrink-0"
+        >
+          {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+          {loading ? 'Generating...' : 'Regenerate AI Plan'}
+        </button>
       </div>
 
+      {error && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            onClick={regeneratePlan}
+            className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-100 text-rose-700 font-semibold shrink-0"
+          >
+            <RefreshCw className="w-3 h-3" />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {/* Horizontal Scrollable 7-Day Pill Selector */}
+      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        {mealPlan.days.map((d, idx) => (
+          <button
+            key={d.day}
+            onClick={() => setSelectedDayIndex(idx)}
+            className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all shrink-0 ${
+              idx === selectedDayIndex ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-700'
+            }`}
+          >
+            {d.day.slice(0, 3)}
+          </button>
+        ))}
+      </div>
+
+      {/* Day Meals */}
+      {activeDay && (
+        <div className="grid md:grid-cols-2 gap-3.5 sm:gap-4">
+          {activeDay.meals.map((meal) => (
+            <article key={meal.id} className="glass-card rounded-[28px] p-5 flex flex-col justify-between gap-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="inset-surface rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize text-slate-700">
+                    {meal.type} · {meal.prepTimeMinutes} min
+                  </span>
+                  <h4 className="font-semibold text-[15px] text-slate-900 mt-1.5">{meal.name}</h4>
+                </div>
+                <button
+                  onClick={() => onLogPlannedMeal(meal)}
+                  className="px-3.5 py-1.5 rounded-full neu-btn-primary text-xs font-semibold shrink-0"
+                >
+                  Log
+                </button>
+              </div>
+              <p className="text-xs font-mono-num font-semibold text-blue-600">
+                {meal.calories} kcal · P {meal.protein}g · C {meal.carbs}g · F {meal.fat}g
+              </p>
+              <p className="text-xs text-slate-500">{meal.description}</p>
+            </article>
+          ))}
+        </div>
+      )}
+
       {/* Batch Timer & Grocery Checklist */}
-      <div className="grid lg:grid-cols-3 gap-6">
-        <div className="glass-card rounded-[28px] p-6 space-y-4">
-          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-            <Timer className="w-4 h-4 text-blue-600" />
-            Batch-Cooking Timer
-          </h3>
-          <div className="text-4xl font-bold font-mono-num text-center text-slate-900 py-4 inset-surface rounded-2xl">
-            {mins}:{secs}
+      <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
+        <div className="glass-card rounded-[28px] p-5 space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-2xl inset-surface flex items-center justify-center text-blue-600">
+                <Timer className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">Batch Prep Timer</h3>
+                <p className="text-xs text-slate-500">Keep cooking on schedule</p>
+              </div>
+            </div>
+            <span className="text-2xl font-bold font-mono-num text-slate-900">
+              {mins}:{secs}
+            </span>
           </div>
           <div className="flex gap-2">
             <button
               onClick={() => setTimerRunning((r) => !r)}
-              className="flex-1 py-2.5 rounded-full neu-btn-primary text-xs font-bold"
+              className="flex-1 py-2 rounded-full neu-btn-primary text-xs font-semibold"
             >
-              {timerRunning ? 'Pause' : 'Start'}
+              {timerRunning ? 'Pause' : 'Start Timer'}
             </button>
             <button
               onClick={() => {
                 setTimerRunning(false);
                 setTimerSeconds(25 * 60);
               }}
-              className="px-4 py-2.5 rounded-full neu-btn-soft text-xs font-semibold"
+              className="px-4 py-2 rounded-full neu-btn-soft text-xs font-semibold"
             >
               Reset
             </button>
@@ -197,12 +204,17 @@ export function MealPrepPlanner({
           )}
         </div>
 
-        <div className="lg:col-span-2 glass-card rounded-[28px] p-6">
-          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2 mb-4">
-            <ShoppingCart className="w-4 h-4 text-blue-600" />
-            Weekly Grocery Checklist
-          </h3>
-          <div className="grid sm:grid-cols-2 gap-4">
+        <div className="lg:col-span-2 glass-card rounded-[28px] p-5 sm:p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-[15px] font-semibold text-slate-900 flex items-center gap-2">
+              <ShoppingCart className="w-4 h-4 text-blue-600" />
+              Grocery Checklist
+            </h3>
+            <span className="text-xs font-mono-num text-slate-500">
+              {checkedGrocery} / {totalGrocery} checked
+            </span>
+          </div>
+          <div className="grid sm:grid-cols-2 gap-3.5">
             {mealPlan.groceryList.map((cat, ci) => (
               <div key={cat.category} className="inset-surface rounded-2xl p-4">
                 <div className="text-xs font-bold text-blue-600 mb-2.5">{cat.category}</div>

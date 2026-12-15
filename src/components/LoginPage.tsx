@@ -77,28 +77,43 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
 
   return (
     <div className="min-h-screen bg-mesh flex items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-md space-y-6">
+      <div className="w-full max-w-[390px] sm:max-w-md space-y-6 py-4">
         {/* Brand Header */}
-        <div className="text-center space-y-2">
-          <div className="w-12 h-12 rounded-2xl neu-btn-primary flex items-center justify-center mx-auto">
-            <Flame className="w-6 h-6 text-white" />
+        <div className="flex flex-col items-center text-center gap-3">
+          <div className="w-16 h-16 rounded-2xl neu-btn-primary flex items-center justify-center">
+            <Flame className="w-8 h-8 text-white" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            NutriPulse <span className="text-blue-600">AI</span>
-          </h1>
-          <p className="text-xs text-slate-500">
-            Personalized AI nutrition coaching, meal scanning & workout tracking
-          </p>
+          <div>
+            <h1 className="text-[22px] font-bold tracking-tight text-slate-900">
+              NutriPulse <span className="text-blue-600">AI</span>
+            </h1>
+            <p className="text-xs text-slate-500 mt-1">
+              Precision AI nutrition, macros &amp; workout coach
+            </p>
+          </div>
         </div>
 
         {/* Soft Neumorphic Auth Card */}
-        <div className="glass-card rounded-[28px] p-7 space-y-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-semibold text-slate-800">
-              {mode === 'signin' ? 'Login' : mode === 'signup' ? 'Create Account' : 'Reset Password'}
-            </h2>
+        <div className="glass-card rounded-[28px] p-5 sm:p-7 space-y-5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-semibold text-slate-900">
+                {mode === 'signin'
+                  ? 'Welcome Back'
+                  : mode === 'signup'
+                    ? 'Create Account'
+                    : 'Reset Password'}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {mode === 'signin'
+                  ? 'Sync your daily plan'
+                  : mode === 'signup'
+                    ? 'Start your personalized plan'
+                    : 'Enter email for recovery'}
+              </p>
+            </div>
             {mode !== 'reset' && (
-              <div className="inline-flex p-1 rounded-full inset-surface text-[11px] font-semibold">
+              <div className="inline-flex p-1 rounded-full inset-surface text-xs font-semibold shrink-0">
                 <button
                   type="button"
                   onClick={() => {
@@ -106,7 +121,7 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
                     setError(null);
                   }}
                   className={`px-3 py-1 rounded-full transition-all ${
-                    mode === 'signin' ? 'neu-btn-primary' : 'text-slate-500 hover:text-slate-800'
+                    mode === 'signin' ? 'neu-btn-primary text-white' : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
                   Login
@@ -118,7 +133,7 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
                     setError(null);
                   }}
                   className={`px-3 py-1 rounded-full transition-all ${
-                    mode === 'signup' ? 'neu-btn-primary' : 'text-slate-500 hover:text-slate-800'
+                    mode === 'signup' ? 'neu-btn-primary text-white' : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
                   Sign Up
@@ -141,65 +156,74 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
             </div>
           )}
 
-          {/* Underline-style inputs matching UI Kit */}
+          {/* Underline-style inputs matching Stitch UI */}
           <form onSubmit={handleSubmit} className="space-y-4 pt-1">
             {mode === 'signup' && (
-              <div className="relative border-b border-slate-300/80 focus-within:border-blue-500 transition-colors pb-1.5">
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Full Name"
-                  className="w-full pr-8 py-1.5 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
-                />
-                <UserIcon className="w-4 h-4 text-slate-400 absolute right-1 top-2" />
-              </div>
+              <label className="block space-y-1">
+                <span className="text-xs font-semibold text-slate-700">Full Name</span>
+                <div className="relative border-b-2 border-slate-300/80 focus-within:border-blue-500 transition-colors pb-1">
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Your Name"
+                    className="w-full pr-8 py-1.5 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                  />
+                  <UserIcon className="w-4 h-4 text-slate-400 absolute right-1 top-2" />
+                </div>
+              </label>
             )}
 
-            <div className="relative border-b border-slate-300/80 focus-within:border-blue-500 transition-colors pb-1.5">
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="username@mail.com"
-                className="w-full pr-8 py-1.5 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
-              />
-              <Mail className="w-4 h-4 text-slate-400 absolute right-1 top-2" />
-            </div>
+            <label className="block space-y-1">
+              <span className="text-xs font-semibold text-slate-700">Email</span>
+              <div className="relative border-b-2 border-slate-300/80 focus-within:border-blue-500 transition-colors pb-1">
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="username@mail.com"
+                  className="w-full pr-8 py-1.5 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                />
+                <Mail className="w-4 h-4 text-slate-400 absolute right-1 top-2" />
+              </div>
+            </label>
 
             {mode !== 'reset' && (
-              <div className="space-y-2">
-                <div className="relative border-b border-slate-300/80 focus-within:border-blue-500 transition-colors pb-1.5">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password"
-                    className="w-full pr-8 py-1.5 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((s) => !s)}
-                    className="text-slate-400 hover:text-slate-600 absolute right-1 top-2"
-                    aria-label="Toggle password visibility"
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
+              <div className="space-y-1.5">
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-slate-700">Password</span>
+                  <div className="relative border-b-2 border-slate-300/80 focus-within:border-blue-500 transition-colors pb-1">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="w-full pr-8 py-1.5 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      className="text-slate-400 hover:text-slate-600 absolute right-1 top-2"
+                      aria-label="Toggle password visibility"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </label>
 
                 {mode === 'signin' && (
-                  <div className="text-left">
+                  <div className="flex justify-end pt-0.5">
                     <button
                       type="button"
                       onClick={() => {
                         setMode('reset');
                         setError(null);
                       }}
-                      className="text-xs text-slate-500 hover:text-blue-600 underline underline-offset-2"
+                      className="text-xs font-semibold text-blue-600 hover:underline underline-offset-2"
                     >
                       Forget Password?
                     </button>
@@ -208,11 +232,11 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
               </div>
             )}
 
-            <div className="pt-2 flex justify-center">
+            <div className="pt-1 flex justify-center">
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 rounded-full neu-btn-primary text-sm font-semibold transition-all disabled:opacity-50"
+                className="w-full py-3 rounded-full neu-btn-primary text-sm font-semibold transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
               >
                 {loading
                   ? 'Please wait...'
@@ -237,11 +261,11 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
 
           {/* Divider */}
           <div className="relative flex items-center py-0.5">
-            <div className="flex-grow border-t border-slate-200" />
-            <span className="shrink mx-3 text-[11px] uppercase tracking-wider text-slate-400">
+            <div className="flex-grow border-t border-slate-300/70" />
+            <span className="shrink mx-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               or
             </span>
-            <div className="flex-grow border-t border-slate-200" />
+            <div className="flex-grow border-t border-slate-300/70" />
           </div>
 
           {/* Google Sign-In */}
@@ -249,7 +273,7 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
             type="button"
             onClick={handleGoogle}
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-full neu-btn-soft text-sm font-medium inline-flex items-center justify-center gap-2.5 transition-all disabled:opacity-50"
+            className="w-full py-3 px-4 rounded-full neu-btn-soft text-sm font-semibold inline-flex items-center justify-center gap-2.5 transition-transform duration-150 active:scale-[0.98] disabled:opacity-50"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -276,15 +300,15 @@ export function LoginPage({ onContinueAsGuest }: LoginPageProps) {
           <button
             type="button"
             onClick={onContinueAsGuest}
-            className="w-full py-1.5 rounded-full text-xs font-medium text-slate-500 hover:text-blue-600 transition-colors"
+            className="w-full py-1.5 rounded-full text-xs font-semibold text-blue-600 hover:underline transition-colors"
           >
             Continue in Local Guest Mode →
           </button>
         </div>
 
-        <div className="text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
-          <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-          <span>Your biometrics & food logs stay private on your device.</span>
+        <div className="text-center text-xs text-slate-500 flex items-center justify-center gap-1.5">
+          <ShieldCheck className="w-4 h-4 text-blue-600" />
+          <span>Your biometrics &amp; food logs stay private on your device.</span>
         </div>
       </div>
     </div>

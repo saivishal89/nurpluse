@@ -154,47 +154,43 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
   };
 
   return (
-    <div className="glass-card rounded-[28px] overflow-hidden flex flex-col h-[72vh] min-h-[520px] relative">
-      {/* Top Bar */}
-      <div className="px-5 py-3.5 border-b border-slate-200/80 flex items-center justify-between gap-3 bg-white/60">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-2xl neu-btn-primary flex items-center justify-center">
-            <Bot className="w-4 h-4 text-white" />
-          </div>
-          <div>
-            <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+    <div className="glass-card rounded-[28px] overflow-hidden flex flex-col h-[calc(100vh-12rem)] md:h-[74vh] min-h-[460px] relative">
+      {/* Compact Top Bar */}
+      <div className="px-4 sm:px-5 py-3 border-b border-white/80 flex items-center justify-between gap-2 bg-[#ebf0f7]/70">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            onClick={() => setDrawerOpen((o) => !o)}
+            className="w-9 h-9 rounded-full neu-btn-soft inline-flex items-center justify-center text-slate-600 shrink-0"
+            aria-label="Open session history"
+            title={`History (${sessions.length})`}
+          >
+            <History className="w-4 h-4 text-blue-600" />
+          </button>
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-slate-900 flex items-center gap-1.5 truncate">
               AI Nutrition Coach
-              <Sparkles className="w-3.5 h-3.5 text-blue-600" />
+              <Sparkles className="w-3.5 h-3.5 text-blue-600 shrink-0" />
             </div>
-            <div className="text-[11px] text-slate-500">
-              Context-aware · {profile.targetCalories} kcal · {profile.dietaryPreference.replace('_', ' ')}
+            <div className="text-[11px] text-slate-500 truncate">
+              Context: {profile.targetCalories} kcal · {profile.dietaryPreference.replace('_', ' ')}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setDrawerOpen((o) => !o)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-medium transition-all"
-          >
-            <History className="w-3.5 h-3.5 text-blue-600" />
-            History ({sessions.length})
-          </button>
-          <button
-            onClick={handleFreshStart}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full neu-btn-primary text-xs font-semibold transition-all"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            Fresh Start
-          </button>
-        </div>
+        <button
+          onClick={handleFreshStart}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full neu-btn-soft text-xs font-semibold text-slate-700 shrink-0"
+        >
+          <Plus className="w-3.5 h-3.5 text-blue-600" />
+          <span>Fresh Start</span>
+        </button>
       </div>
 
       {/* Session Drawer */}
       {drawerOpen && (
-        <div className="absolute top-16 right-4 z-30 w-72 max-h-80 overflow-y-auto glass-card rounded-2xl p-3">
+        <div className="absolute top-16 left-4 right-4 sm:right-auto sm:w-72 z-30 max-h-80 overflow-y-auto glass-card rounded-2xl p-3">
           <div className="flex items-center justify-between mb-2 px-1">
-            <span className="text-xs font-semibold text-slate-600">Chat Sessions</span>
+            <span className="text-xs font-semibold text-slate-600">Chat Sessions ({sessions.length})</span>
             <button onClick={() => setDrawerOpen(false)} className="text-slate-400 hover:text-slate-700">
               <X className="w-4 h-4" />
             </button>
@@ -209,7 +205,7 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
                 }}
                 className={`w-full text-left px-3 py-2 rounded-xl text-xs transition-all ${
                   s.id === activeSession?.id
-                    ? 'neu-btn-primary'
+                    ? 'neu-btn-primary text-white'
                     : 'inset-surface text-slate-700 hover:text-slate-900'
                 }`}
               >
@@ -224,21 +220,27 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
       )}
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#e7edf6]/70">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3.5 bg-[#e8eef6]/75">
         {activeSession?.messages.map((msg) => {
           const isUser = msg.role === 'user';
           const isError = msg.status === 'error';
           return (
             <div key={msg.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
               <div
-                className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                className={`max-w-[88%] sm:max-w-[80%] rounded-[22px] p-4 text-sm leading-relaxed whitespace-pre-wrap ${
                   isUser
-                    ? 'neu-btn-primary'
+                    ? 'neu-btn-primary text-white'
                     : isError
                       ? 'bg-rose-50 border border-rose-200 text-rose-700'
-                      : 'glass-card text-slate-800'
+                      : 'glass-card text-slate-800 space-y-2'
                 }`}
               >
+                {!isUser && !isError && (
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-blue-600">
+                    <Bot className="w-4 h-4" />
+                    <span>NutriPulse Coach</span>
+                  </div>
+                )}
                 <div>{msg.content}</div>
                 {isError && (
                   <button
@@ -253,6 +255,26 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
             </div>
           );
         })}
+
+        {activeSession && activeSession.messages.length <= 1 && !isSending && (
+          <div className="flex flex-wrap gap-2 pt-1">
+            {[
+              '15-min high-protein dinner idea',
+              'Healthy pre-workout snack',
+              'Optimize my macros for fat loss'
+            ].map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                onClick={() => sendMessage(prompt)}
+                className="neu-btn-soft rounded-full px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-blue-600"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        )}
+
         {isSending && (
           <div className="flex justify-start">
             <div className="glass-card rounded-2xl px-4 py-3 text-xs font-medium text-blue-600">
@@ -263,28 +285,31 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
         <div ref={endRef} />
       </div>
 
-      {/* Input */}
+      {/* Composer */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
           sendMessage(input);
         }}
-        className="p-3.5 border-t border-slate-200/80 bg-white/60 flex items-center gap-2.5"
+        className="p-3 border-t border-white/80 bg-[#ebf0f7]/80"
       >
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask for high-protein meal swaps, macro adjustments, or pre-workout fuel..."
-          className="flex-1 px-4 py-2.5 rounded-full neu-input text-sm placeholder:text-slate-400"
-        />
-        <button
-          type="submit"
-          disabled={isSending || !input.trim()}
-          className="p-3 rounded-full neu-btn-primary disabled:opacity-40 transition-all"
-        >
-          <Send className="w-4 h-4" />
-        </button>
+        <div className="glass-card rounded-full p-1.5 pl-4 flex items-center gap-2">
+          <input
+            type="text"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask about macros, swaps, or workouts..."
+            className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={isSending || !input.trim()}
+            aria-label="Send message"
+            className="w-10 h-10 rounded-full neu-btn-primary inline-flex items-center justify-center disabled:opacity-40 transition-all shrink-0"
+          >
+            <Send className="w-4 h-4" />
+          </button>
+        </div>
       </form>
     </div>
   );

@@ -29,85 +29,89 @@ export function StreaksAndMilestones({ streaks, milestones }: StreaksAndMileston
   const xpProgress = Math.min(100, Math.round(((streaks.xp % 250) / 250) * 100));
 
   return (
-    <div className="space-y-6">
-      <div className="grid sm:grid-cols-3 gap-5">
-        <div className="glass-card rounded-[28px] p-6">
-          <div className="text-xs font-medium text-slate-500">Current Streak</div>
-          <div className="text-3xl font-bold font-mono-num text-blue-600 mt-1 flex items-center gap-2">
-            <Flame className="w-6 h-6" />
-            {streaks.currentStreak} days
+    <div className="space-y-4 sm:space-y-6">
+      <div className="glass-card rounded-[28px] p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-semibold text-blue-600">Active Streak</span>
+            <h1 className="text-2xl sm:text-3xl font-bold font-mono-num text-slate-900 mt-0.5">
+              {streaks.currentStreak} Days
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Personal best: <span className="font-mono-num font-semibold">{streaks.longestStreak}</span> days
+            </p>
           </div>
-          <div className="text-xs text-slate-500 mt-1">Best: {streaks.longestStreak} days</div>
+          <div className="w-14 h-14 rounded-2xl neu-btn-primary text-white flex items-center justify-center">
+            <Flame className="w-7 h-7" />
+          </div>
         </div>
 
-        <div className="glass-card rounded-[28px] p-6">
-          <div className="text-xs font-medium text-slate-500">Athlete Level</div>
-          <div className="text-3xl font-bold font-mono-num text-slate-900 mt-1">
-            Level {streaks.level}
+        {/* Athlete XP Progress */}
+        <div className="inset-surface rounded-2xl p-3.5 space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-slate-800">Athlete XP · Level {streaks.level}</span>
+            <span className="font-mono-num font-semibold text-blue-600">
+              {streaks.xp} / {xpForNext} XP
+            </span>
           </div>
-          <div className="mt-2.5 h-2.5 rounded-full inset-surface p-0.5 overflow-hidden">
+          <div className="h-2.5 rounded-full bg-[#edf2f8] overflow-hidden">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-blue-600 to-cyan-400"
+              className="h-full rounded-full bar-protein transition-all duration-300"
               style={{ width: `${xpProgress}%` }}
             />
           </div>
-          <div className="text-[11px] font-mono-num text-slate-500 mt-1.5">
-            {streaks.xp} XP · {250 - (streaks.xp % 250)} XP to next ({xpForNext})
-          </div>
         </div>
 
-        <div className="glass-card rounded-[28px] p-6">
-          <div className="text-xs font-medium text-slate-500 mb-3">Weekly Consistency</div>
-          <div className="flex items-center justify-between gap-1.5">
-            {DAY_LABELS.map((day, idx) => {
-              const active = streaks.weeklyActiveDays[idx];
-              return (
-                <div key={day} className="flex flex-col items-center gap-1.5">
-                  <div
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold ${
-                      active ? 'neu-btn-primary' : 'inset-surface text-slate-400'
-                    }`}
-                  >
-                    {active ? '✓' : '·'}
-                  </div>
-                  <span className="text-[10px] text-slate-500 font-medium">{day}</span>
+        {/* 7-Day Weekly Dot Tracker */}
+        <div className="grid grid-cols-7 gap-1.5 pt-1">
+          {DAY_LABELS.map((day, idx) => {
+            const active = streaks.weeklyActiveDays[idx];
+            return (
+              <div key={day} className="flex flex-col items-center gap-1">
+                <div
+                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-mono-num font-bold ${
+                    active ? 'neu-btn-primary text-white' : 'inset-surface text-slate-400'
+                  }`}
+                >
+                  {active ? '✓' : '–'}
                 </div>
-              );
-            })}
-          </div>
+                <span className="text-[11px] text-slate-500 font-semibold">{day[0]}</span>
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      <div className="glass-card rounded-[28px] p-6">
-        <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2 mb-4">
+      <div className="glass-card rounded-[28px] p-5 sm:p-6">
+        <h2 className="text-[15px] sm:text-lg font-semibold text-slate-900 flex items-center gap-2 mb-4">
           <Award className="w-5 h-5 text-blue-600" />
-          Milestone Badges
-        </h3>
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          Achievement Badges
+        </h2>
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {milestones.map((m) => (
             <div
               key={m.id}
-              className={`rounded-2xl p-4 transition-all ${
+              className={`rounded-2xl p-3.5 sm:p-4 transition-all flex flex-col gap-2 ${
                 m.unlocked ? 'neu-btn-soft' : 'inset-surface opacity-75'
               }`}
             >
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center justify-between gap-2">
                 <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                    m.unlocked ? 'neu-btn-primary' : 'bg-slate-200/70'
+                  className={`w-9 h-9 rounded-full flex items-center justify-center ${
+                    m.unlocked ? 'neu-btn-primary' : 'bg-[#edf2f8]'
                   }`}
                 >
                   <MilestoneIcon icon={m.icon} unlocked={m.unlocked} />
                 </div>
-                <span className="text-xs font-mono-num font-semibold px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-600">
-                  +{m.xpReward} XP
+                <span className="text-[11px] font-mono-num font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-600">
+                  +{m.xpReward}
                 </span>
               </div>
-              <div className="mt-3 font-bold text-slate-900 flex items-center gap-1.5">
+              <div className="text-xs font-semibold text-slate-900 flex items-center gap-1">
                 <span>{m.title}</span>
-                {!m.unlocked && <Lock className="w-3.5 h-3.5 text-slate-400" />}
+                {!m.unlocked && <Lock className="w-3 h-3 text-slate-400 shrink-0" />}
               </div>
-              <p className="text-xs text-slate-500 mt-1">{m.description}</p>
+              <p className="text-[11px] text-slate-500 leading-snug">{m.description}</p>
             </div>
           ))}
         </div>

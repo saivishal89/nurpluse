@@ -330,7 +330,7 @@ function AuthenticatedApp({
         onSignOut={onSignOut}
       />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6">
         {activeTab === 'dashboard' && (
           <Dashboard
             profile={profile}
@@ -392,62 +392,77 @@ function AuthenticatedApp({
         )}
       </main>
 
-      {/* Mobile Bottom Navigation Bar */}
-      <nav className="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#eff4fa]/95 backdrop-blur-xl border-t border-white/80 px-3 py-2 flex items-center justify-around shadow-[0_-8px_24px_rgba(173,187,209,0.28)]">
-        <button
-          onClick={() => setActiveTab('dashboard')}
-          className={`flex flex-col items-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'dashboard' ? 'text-blue-600' : 'text-slate-500'
-          }`}
-        >
-          <LayoutDashboard className="w-5 h-5" />
-          <span>Today</span>
-        </button>
+      {/* Floating Dock Mobile Navigation */}
+      <nav
+        aria-label="Primary navigation"
+        className="no-print md:hidden fixed bottom-4 inset-x-0 z-40 flex justify-center px-3 pointer-events-none"
+      >
+        <div className="pointer-events-auto glass-card rounded-full px-3 py-2 flex items-center gap-2.5">
+          <button
+            onClick={() => setActiveTab('dashboard')}
+            aria-label="Today"
+            aria-current={activeTab === 'dashboard' ? 'page' : undefined}
+            className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
+              activeTab === 'dashboard' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-600'
+            }`}
+          >
+            <LayoutDashboard className="w-5 h-5" />
+          </button>
 
-        <button
-          onClick={() => setActiveTab('coach')}
-          className={`flex flex-col items-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'coach' ? 'text-blue-600' : 'text-slate-500'
-          }`}
-        >
-          <Bot className="w-5 h-5" />
-          <span>AI Coach</span>
-        </button>
+          <button
+            onClick={() => setActiveTab('coach')}
+            aria-label="AI Coach"
+            aria-current={activeTab === 'coach' ? 'page' : undefined}
+            className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
+              activeTab === 'coach' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-600'
+            }`}
+          >
+            <Bot className="w-5 h-5" />
+          </button>
 
-        <button
-          onClick={() => setActiveTab('scanner')}
-          className="-mt-6 w-14 h-14 rounded-2xl neu-btn-primary text-white flex flex-col items-center justify-center"
-          aria-label="Scan AI"
-        >
-          <Camera className="w-6 h-6" />
-        </button>
+          <button
+            onClick={() => setActiveTab('scanner')}
+            aria-label="Scan AI"
+            aria-current={activeTab === 'scanner' ? 'page' : undefined}
+            className={`w-12 h-12 rounded-full neu-btn-primary text-white flex items-center justify-center transition-transform duration-150 active:scale-95 ${
+              activeTab === 'scanner' ? 'ring-2 ring-white shadow-lg scale-105' : ''
+            }`}
+          >
+            <Camera className="w-5 h-5" />
+          </button>
 
-        <button
-          onClick={() => setActiveTab('mealprep')}
-          className={`flex flex-col items-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'mealprep' ? 'text-blue-600' : 'text-slate-500'
-          }`}
-        >
-          <CalendarDays className="w-5 h-5" />
-          <span>Meals</span>
-        </button>
+          <button
+            onClick={() => setActiveTab('mealprep')}
+            aria-label="Meals"
+            aria-current={activeTab === 'mealprep' ? 'page' : undefined}
+            className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
+              activeTab === 'mealprep' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-600'
+            }`}
+          >
+            <CalendarDays className="w-5 h-5" />
+          </button>
 
-        <button
-          onClick={() => setActiveTab('workout')}
-          className={`flex flex-col items-center gap-0.5 text-[10px] font-medium ${
-            activeTab === 'workout' ? 'text-blue-600' : 'text-slate-500'
-          }`}
-        >
-          <Dumbbell className="w-5 h-5" />
-          <span>Workouts</span>
-        </button>
+          <button
+            onClick={() => setActiveTab('workout')}
+            aria-label="Workouts"
+            aria-current={activeTab === 'workout' ? 'page' : undefined}
+            className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
+              activeTab === 'workout' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-600'
+            }`}
+          >
+            <Dumbbell className="w-5 h-5" />
+          </button>
+        </div>
       </nav>
 
       {/* Modals */}
       {showProfileModal && (
         <ProfileModal
           profile={profile}
+          authUser={authUser}
           onSave={setProfile}
+          onOpenLogin={onOpenLogin}
+          onSignOut={onSignOut}
           onClose={() => setShowProfileModal(false)}
         />
       )}

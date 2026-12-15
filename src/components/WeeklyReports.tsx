@@ -37,61 +37,89 @@ export function WeeklyReports({ profile, foodLogs, waterLog }: WeeklyReportsProp
     Math.round((waterLog.consumedMl / Math.max(profile.waterTargetMl, 1)) * 100)
   );
 
+  const ringRadius = 26;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const adherenceRings = [
+    { label: 'Calories', pct: calorieAdherence, stroke: '#2563eb', sub: `${todayCalories}/${profile.targetCalories}` },
+    { label: 'Protein', pct: proteinAdherence, stroke: '#06b6d4', sub: `${Math.round(todayProtein)}/${profile.proteinGrams}g` },
+    { label: 'Hydration', pct: hydrationAdherence, stroke: '#10b981', sub: `${waterLog.consumedMl}/${profile.waterTargetMl}ml` }
+  ];
+
   return (
-    <div className="space-y-6">
-      <div className="glass-card rounded-[28px] p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div className="space-y-4 sm:space-y-6">
+      {/* 3 Circular Adherence Mini-Rings */}
+      <div className="glass-card rounded-[28px] p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <h1 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-blue-600" />
-              Weekly Adherence & Insights
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              Calorie, macro, and hydration summary for {profile.name}
+              7-Day Adherence
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Summary for {profile.name}
             </p>
           </div>
           <button
             onClick={() => window.print()}
-            className="no-print inline-flex items-center gap-1.5 px-4 py-2 rounded-full neu-btn-soft text-xs font-semibold transition-all"
+            className="no-print inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full neu-btn-soft text-xs font-semibold transition-all shrink-0"
           >
-            <Printer className="w-4 h-4 text-blue-600" />
-            Print / Save PDF
+            <Printer className="w-3.5 h-3.5 text-blue-600" />
+            <span>Export</span>
           </button>
         </div>
 
-        <div className="grid sm:grid-cols-3 gap-4 mb-6">
-          <div className="inset-surface rounded-2xl p-4">
-            <div className="text-xs text-slate-500 font-medium">Today Calorie Adherence</div>
-            <div className="text-2xl font-bold font-mono-num text-blue-600 mt-1">
-              {calorieAdherence}%
-            </div>
-            <div className="text-xs text-slate-500 mt-1 font-mono-num">
-              {todayCalories} / {profile.targetCalories} kcal
-            </div>
-          </div>
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+          {adherenceRings.map((ring) => {
+            const offset = ringCircumference - (ring.pct / 100) * ringCircumference;
+            return (
+              <div
+                key={ring.label}
+                className="inset-surface rounded-2xl p-3 sm:p-4 flex flex-col items-center gap-1.5 text-center"
+              >
+                <div className="relative w-16 h-16 flex items-center justify-center">
+                  <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+                    <circle cx="32" cy="32" r={ringRadius} fill="none" stroke="#dce4f0" strokeWidth="6" />
+                    <circle
+                      cx="32"
+                      cy="32"
+                      r={ringRadius}
+                      fill="none"
+                      stroke={ring.stroke}
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                      strokeDasharray={ringCircumference}
+                      strokeDashoffset={offset}
+                    />
+                  </svg>
+                  <div className="absolute w-10 h-10 rounded-full glass-card flex items-center justify-center">
+                    <span className="font-mono-num text-[11px] font-bold text-slate-900">
+                      {ring.pct}%
+                    </span>
+                  </div>
+                </div>
+                <span className="text-xs font-semibold text-slate-800">{ring.label}</span>
+                <span className="text-[10px] font-mono-num text-slate-500 truncate max-w-full">
+                  {ring.sub}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
 
-          <div className="inset-surface rounded-2xl p-4">
-            <div className="text-xs text-slate-500 font-medium">Protein Goal Progress</div>
-            <div className="text-2xl font-bold font-mono-num text-cyan-600 mt-1">
-              {proteinAdherence}%
-            </div>
-            <div className="text-xs text-slate-500 mt-1 font-mono-num">
-              {Math.round(todayProtein)}g / {profile.proteinGrams}g
-            </div>
+      {/* 7-Day Calorie Intake Bar Chart */}
+      <div className="glass-card rounded-[28px] p-5 sm:p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="text-[15px] sm:text-base font-semibold text-slate-900">7-Day Calorie Intake</h2>
+            <p className="text-xs text-slate-500">Target: {profile.targetCalories} kcal / day</p>
           </div>
-
-          <div className="inset-surface rounded-2xl p-4">
-            <div className="text-xs text-slate-500 font-medium">Hydration Completion</div>
-            <div className="text-2xl font-bold font-mono-num text-emerald-600 mt-1">
-              {hydrationAdherence}%
-            </div>
-            <div className="text-xs text-slate-500 mt-1 font-mono-num">
-              {waterLog.consumedMl} / {profile.waterTargetMl} ml
-            </div>
-          </div>
+          <span className="text-xs font-mono-num font-semibold text-blue-600">
+            Today {todayCalories} kcal
+          </span>
         </div>
 
-        <div className="h-64 w-full">
+        <div className="h-56 sm:h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={weeklyData} margin={{ top: 10, right: 10, left: -16, bottom: 0 }}>
               <defs>
@@ -118,10 +146,10 @@ export function WeeklyReports({ profile, foodLogs, waterLog }: WeeklyReportsProp
           </ResponsiveContainer>
         </div>
 
-        <div className="mt-6 pt-4 border-t border-slate-200/80 grid sm:grid-cols-3 gap-3 text-xs text-slate-600">
+        <div className="pt-3 border-t border-slate-200/80 grid sm:grid-cols-3 gap-2.5 text-xs text-slate-600">
           <div>Carbs Logged Today: <span className="font-mono-num font-semibold text-slate-900">{Math.round(todayCarbs)}g / {profile.carbsGrams}g</span></div>
           <div>Fat Logged Today: <span className="font-mono-num font-semibold text-slate-900">{Math.round(todayFat)}g / {profile.fatGrams}g</span></div>
-          <div>Estimated BMR / TDEE: <span className="font-mono-num font-semibold text-slate-900">{profile.bmr} / {profile.tdee} kcal</span></div>
+          <div>BMR / TDEE: <span className="font-mono-num font-semibold text-slate-900">{profile.bmr} / {profile.tdee} kcal</span></div>
         </div>
       </div>
     </div>

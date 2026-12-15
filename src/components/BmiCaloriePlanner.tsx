@@ -111,15 +111,18 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
           : 'text-rose-600';
 
   return (
-    <div className="glass-card rounded-[28px] p-6 space-y-6">
+    <div className="glass-card rounded-[28px] p-5 sm:p-6 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-            <Activity className="w-5 h-5 text-blue-600" />
-            BMI & Calorie Burn / Eat Planner
+          <h3 className="text-[15px] sm:text-lg font-semibold text-slate-900 flex items-center gap-2">
+            <Activity className="w-4 h-4 sm:w-5 sm:h-5 text-blue-600" />
+            BMI &amp; Calorie Planner
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Adjust your BMI biometrics, daily food intake, and workout burn to fix your diet plan.
+            Healthy range:{' '}
+            <span className="font-mono-num font-semibold text-slate-700">
+              {healthyRangeKg[0]} – {healthyRangeKg[1]} kg
+            </span>
           </p>
         </div>
 
@@ -190,18 +193,18 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
           {/* Height / Weight / Target Weight Inputs */}
           <div className="grid grid-cols-3 gap-2.5 pt-1">
             <div>
-              <label className="text-[11px] font-medium text-slate-500 block mb-1">Height (cm)</label>
+              <label className="text-[11px] font-semibold text-slate-500 block mb-1">Height (cm)</label>
               <input
                 type="number"
                 min={100}
                 max={240}
                 value={heightCm}
                 onChange={(e) => setHeightCm(Number(e.target.value) || 170)}
-                className="w-full px-3 py-1.5 rounded-xl bg-white/80 border border-slate-200 text-xs font-mono-num font-semibold text-slate-800"
+                className="w-full px-2.5 py-2 rounded-xl neu-input text-xs font-mono-num font-semibold text-slate-900 text-center"
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium text-slate-500 block mb-1">Weight (kg)</label>
+              <label className="text-[11px] font-semibold text-slate-500 block mb-1">Weight (kg)</label>
               <input
                 type="number"
                 step="0.1"
@@ -209,11 +212,11 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
                 max={250}
                 value={weightKg}
                 onChange={(e) => setWeightKg(Number(e.target.value) || 70)}
-                className="w-full px-3 py-1.5 rounded-xl bg-white/80 border border-slate-200 text-xs font-mono-num font-semibold text-slate-800"
+                className="w-full px-2.5 py-2 rounded-xl neu-input text-xs font-mono-num font-semibold text-slate-900 text-center"
               />
             </div>
             <div>
-              <label className="text-[11px] font-medium text-slate-500 block mb-1">Goal (kg)</label>
+              <label className="text-[11px] font-semibold text-slate-500 block mb-1">Goal (kg)</label>
               <input
                 type="number"
                 step="0.1"
@@ -221,7 +224,7 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
                 max={250}
                 value={targetWeightKg}
                 onChange={(e) => setTargetWeightKg(Number(e.target.value) || 68)}
-                className="w-full px-3 py-1.5 rounded-xl bg-white/80 border border-slate-200 text-xs font-mono-num font-semibold text-blue-600"
+                className="w-full px-2.5 py-2 rounded-xl neu-input text-xs font-mono-num font-semibold text-blue-600 text-center"
               />
             </div>
           </div>

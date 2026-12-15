@@ -10,12 +10,16 @@ export function isNativeApp(): boolean {
   );
 }
 
+const DEFAULT_NATIVE_API_BASE =
+  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim().replace(/\/+$/, '') ||
+  'https://nurpluse.vercel.app';
+
 export function getApiBaseUrl(): string {
   if (typeof window === 'undefined') return '';
   const override = localStorage.getItem(API_BASE_STORAGE_KEY)?.trim().replace(/\/+$/, '');
   if (override) return override;
   if (isNativeApp()) {
-    return 'http://127.0.0.1:3000';
+    return DEFAULT_NATIVE_API_BASE;
   }
   return '';
 }
