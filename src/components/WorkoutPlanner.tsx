@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Dumbbell, Loader2, RefreshCw, Sparkles, Timer } from 'lucide-react';
 import { UserProfile, WeeklyWorkoutPlan } from '../types';
 import { soundEngine } from '../utils/sound';
+import { apiUrl } from '../utils/api';
 
 interface WorkoutPlannerProps {
   profile: UserProfile;
@@ -41,7 +42,7 @@ export function WorkoutPlanner({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/generate-workout-plan', {
+      const res = await fetch(apiUrl('/api/generate-workout-plan'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ profile })

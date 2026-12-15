@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, History, Plus, RefreshCw, Send, Sparkles, X } from 'lucide-react';
 import { ChatMessage, ChatSession, UserProfile } from '../types';
+import { apiUrl } from '../utils/api';
 
 interface AiNutritionCoachProps {
   profile: UserProfile;
@@ -89,7 +90,7 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
     setIsSending(true);
 
     try {
-      const res = await fetch('/api/chat', {
+      const res = await fetch(apiUrl('/api/chat'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

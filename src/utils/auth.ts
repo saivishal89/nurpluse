@@ -11,6 +11,7 @@ import {
   onAuthStateChanged
 } from 'firebase/auth';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { apiUrl, isNativeApp } from './api';
 
 export interface AuthUser {
   uid: string;
@@ -90,7 +91,7 @@ export async function fetchAuthStatus(): Promise<{
   serverNeedsRestart?: boolean;
 }> {
   try {
-    const res = await fetch('/api/auth/me', { credentials: 'include' });
+    const res = await fetch(apiUrl('/api/auth/me'), { credentials: 'include' });
     const contentType = res.headers.get('content-type') || '';
     if (!contentType.includes('application/json')) {
       return { user: null, googleOAuthConfigured: false, serverNeedsRestart: true };
@@ -113,14 +114,20 @@ export async function fetchAuthStatus(): Promise<{
 }
 
 export async function signInWithGoogle(): Promise<void> {
+  if (isNativeApp()) {
+    throw new Error(
+      'Google Sign-In is blocked inside Android WebViews by Google security policy. Please Sign Up / Login with Email & Password (or Local Guest Mode) in the mobile app, or open http://localhost:3000 in Chrome on PC for Google Sign-In.'
+    );
+  }
+
   const status = await fetchAuthStatus();
   if (status.serverNeedsRestart) {
     throw new Error(
-      "Server restart required: press Ctrl + C in PowerShell and run 'npm run dev' again to load Google OAuth."
+      "Server restart required: press Ctrl + C in PowerShell, run 'npm run dev' again, and hard-refresh (Ctrl+Shift+R)."
     );
   }
   if (status.googleOAuthConfigured) {
-    window.location.href = '/api/auth/google';
+    window.location.href = apiUrl('/api/auth/google');
     return;
   }
 
@@ -221,7 +228,7 @@ export async function sendPasswordReset(email: string): Promise<void> {
 }
 
 export async function signOutAccount(): Promise<void> {
-  await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }).catch(() => {});
+  await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include' }).catch(() => {});
   setLocalSessionUser(null);
 
   const app = getFirebaseApp();

@@ -92,15 +92,34 @@ function verifySessionToken(token: string | undefined): AuthSessionUser | null {
 
 app.use(express.json({ limit: '15mb' }));
 
-// CORS headers for PWA manifests & icons (Bubblewrap / PWABuilder compatibility)
+// CORS headers for PWA manifests, icons, and Capacitor Android app requests
 app.use((req, res, next) => {
-  if (
+  const origin = req.headers.origin;
+  const allowedOrigins = new Set([
+    'http://localhost',
+    'https://localhost',
+    'capacitor://localhost',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000'
+  ]);
+
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  } else if (
     req.path === '/manifest.webmanifest' ||
     req.path === '/manifest.json' ||
     req.path.endsWith('.png') ||
     req.path.endsWith('.svg')
   ) {
     res.setHeader('Access-Control-Allow-Origin', '*');
+  }
+
+  if (req.method === 'OPTIONS') {
+    res.sendStatus(204);
+    return;
   }
   next();
 });

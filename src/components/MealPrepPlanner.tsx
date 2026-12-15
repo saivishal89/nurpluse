@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, CheckSquare, Loader2, RefreshCw, ShoppingCart, Sparkles, Square, Timer } from 'lucide-react';
 import { PlannedMeal, UserProfile, WeeklyMealPlan } from '../types';
+import { apiUrl } from '../utils/api';
 
 interface MealPrepPlannerProps {
   profile: UserProfile;
@@ -39,7 +40,7 @@ export function MealPrepPlanner({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/generate-meal-plan', {
+      const res = await fetch(apiUrl('/api/generate-meal-plan'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ profile })

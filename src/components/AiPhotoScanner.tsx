@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Camera, Check, Loader2, RefreshCw, Sparkles, Upload } from 'lucide-react';
 import { AnalyzedFoodItem, FoodLogEntry, MealType } from '../types';
+import { apiUrl } from '../utils/api';
 
 interface AiPhotoScannerProps {
   onLogAnalyzedMeal: (entry: Omit<FoodLogEntry, 'id' | 'timestamp'>) => void;
@@ -47,7 +48,7 @@ export function AiPhotoScanner({ onLogAnalyzedMeal }: AiPhotoScannerProps) {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/analyze-meal', {
+      const res = await fetch(apiUrl('/api/analyze-meal'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
