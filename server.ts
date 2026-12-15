@@ -19,15 +19,23 @@ interface AuthSessionUser {
   photoURL?: string;
 }
 
+function getForwardedProto(req: Request): string {
+  const raw = req.headers['x-forwarded-proto'];
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  return first?.split(',')[0]?.trim().toLowerCase() || req.protocol;
+}
+
+function isHttpsRequest(req: Request): boolean {
+  return req.secure || getForwardedProto(req) === 'https';
+}
+
 function getGoogleOAuthConfig(req?: Request) {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
   if (!clientId || !clientSecret) return null;
 
   const vercelOrigin = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '';
-  const reqOrigin = req
-    ? `${(req.headers['x-forwarded-proto'] as string) || req.protocol}://${req.get('host')}`
-    : '';
+  const reqOrigin = req ? `${getForwardedProto(req)}://${req.get('host')}` : '';
 
   const baseOrigin =
     process.env.APP_URL?.trim().replace(/\/+$/, '') ||
@@ -152,7 +160,7 @@ function getGenAIClient(): GoogleGenAI | null {
   if (!apiKey || apiKey === 'YOUR_GEMINI_API_KEY') {
     return null;
   }
-  return new GoogleGenAI({ apiKey });
+  return new GoogleGenAI(apiKey.startsWith('AQ.') ? { apiKey, vertexai: true } : { apiKey });
 }
 
 function getOpenAICompatConfig(): { baseUrl: string; apiKey: string } | null {
@@ -603,6 +611,7 @@ app.get('/api/auth/google', (req: Request, res: Response) => {
   res.cookie(OAUTH_STATE_COOKIE, state, {
     httpOnly: true,
     sameSite: 'lax',
+    secure: isHttpsRequest(req),
     maxAge: 10 * 60 * 1000
   });
 
@@ -689,11 +698,10 @@ app.get('/api/auth/google/callback', async (req: Request, res: Response) => {
     });
 
     res.clearCookie(OAUTH_STATE_COOKIE);
-    const isHttps = req.secure || req.headers['x-forwarded-proto'] === 'https';
     res.cookie(SESSION_COOKIE_NAME, sessionToken, {
       httpOnly: true,
       sameSite: 'lax',
-      secure: isHttps,
+      secure: isHttpsRequest(req),
       maxAge: 7 * 24 * 60 * 60 * 1000
     });
     res.redirect('/');
