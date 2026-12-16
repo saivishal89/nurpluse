@@ -8,6 +8,8 @@ import {
   calculateMacros,
   calculateTargetCalories,
   calculateTDEE,
+  cmToFeetInches,
+  feetInchesToCm,
   recomputeProfileTargets
 } from '../utils/calculator';
 
@@ -18,7 +20,9 @@ interface BmiCaloriePlannerProps {
 
 export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerProps) {
   const [heightCm, setHeightCm] = useState(profile.heightCm);
+  const [heightUnit, setHeightUnit] = useState<'cm' | 'ft'>('cm');
   const [weightKg, setWeightKg] = useState(profile.weightKg);
+  const { feet, inches } = cmToFeetInches(heightCm);
   const [targetWeightKg, setTargetWeightKg] = useState(profile.targetWeightKg);
   const [goal, setGoal] = useState<FitnessGoal>(profile.goal);
   const [diet, setDiet] = useState<DietaryPreference>(profile.dietaryPreference);
@@ -166,12 +170,15 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
       {/* Top Row: BMI Gauge + Live Biometric Inputs */}
       <div className="grid lg:grid-cols-2 gap-5">
         <div className="inset-surface rounded-2xl p-5 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div>
               <div className="text-xs font-medium text-slate-500">Current BMI</div>
               <div className="flex items-baseline gap-2 mt-0.5">
                 <span className="text-3xl font-bold font-mono-num text-slate-900">{bmi}</span>
                 <span className={`text-xs font-bold ${categoryColor}`}>{category}</span>
+              </div>
+              <div className="text-[10px] font-mono-num text-slate-500 mt-0.5">
+                {weightKg} kg ÷ ({(heightCm / 100).toFixed(2)} m)² = {bmi}
               </div>
             </div>
             <div className="text-right">
@@ -185,7 +192,7 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
             </div>
           </div>
 
-          {/* WHO BMI Bar */}
+          {/* WHO BMI Bar (exact breakpoints matching 15–35 scale) */}
           <div className="space-y-1.5">
             <div className="relative h-3 rounded-full overflow-hidden flex">
               <div className="w-[17.5%] bg-cyan-400" title="Underweight (<18.5)" />
@@ -197,27 +204,64 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
                 style={{ left: `${bmiMarkerPct}%` }}
               />
             </div>
-            <div className="flex justify-between text-[10px] font-mono-num text-slate-500">
-              <span>15</span>
-              <span>18.5</span>
-              <span>25</span>
-              <span>30</span>
-              <span>35+</span>
+            <div className="relative h-4 text-[10px] font-mono-num text-slate-500">
+              <span className="absolute left-0">15</span>
+              <span className="absolute left-[17.5%] -translate-x-1/2">18.5</span>
+              <span className="absolute left-1/2 -translate-x-1/2">25</span>
+              <span className="absolute left-[75%] -translate-x-1/2">30</span>
+              <span className="absolute right-0">35+</span>
             </div>
           </div>
 
           {/* Height / Weight / Target Weight Inputs */}
           <div className="grid grid-cols-3 gap-2.5 pt-1">
             <div>
-              <label className="text-[11px] font-semibold text-slate-500 block mb-1">Height (cm)</label>
-              <NumericInput
-                min={100}
-                max={240}
-                value={heightCm}
-                fallback={170}
-                onValueChange={(next) => updateBodyMetric(next, weightKg)}
-                className="w-full px-2.5 py-2 rounded-xl neu-input text-xs font-mono-num font-semibold text-slate-900 text-center"
-              />
+              <div className="flex items-center justify-between gap-1 mb-1">
+                <label className="text-[11px] font-semibold text-slate-500">
+                  {heightUnit === 'cm' ? 'Height (cm)' : 'Ft / In'}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setHeightUnit((u) => (u === 'cm' ? 'ft' : 'cm'))}
+                  className="text-[10px] font-semibold text-blue-600 hover:underline"
+                  title="Switch height unit between cm and ft/in"
+                >
+                  {heightUnit === 'cm' ? 'ft/in' : 'cm'}
+                </button>
+              </div>
+              {heightUnit === 'cm' ? (
+                <NumericInput
+                  allowDecimal
+                  min={100}
+                  max={240}
+                  value={heightCm}
+                  fallback={170}
+                  onValueChange={(next) => updateBodyMetric(next, weightKg)}
+                  className="w-full px-2.5 py-2 rounded-xl neu-input text-xs font-mono-num font-semibold text-slate-900 text-center"
+                />
+              ) : (
+                <div className="grid grid-cols-2 gap-1">
+                  <NumericInput
+                    min={3}
+                    max={8}
+                    value={feet}
+                    fallback={5}
+                    onValueChange={(nextFt) => updateBodyMetric(feetInchesToCm(nextFt, inches), weightKg)}
+                    className="w-full px-1.5 py-2 rounded-xl neu-input text-xs font-mono-num font-semibold text-slate-900 text-center"
+                    aria-label="Height feet"
+                  />
+                  <NumericInput
+                    allowDecimal
+                    min={0}
+                    max={11.9}
+                    value={inches}
+                    fallback={0}
+                    onValueChange={(nextIn) => updateBodyMetric(feetInchesToCm(feet, nextIn), weightKg)}
+                    className="w-full px-1.5 py-2 rounded-xl neu-input text-xs font-mono-num font-semibold text-slate-900 text-center"
+                    aria-label="Height inches"
+                  />
+                </div>
+              )}
             </div>
             <div>
               <label className="text-[11px] font-semibold text-slate-500 block mb-1">Weight (kg)</label>

@@ -1,9 +1,20 @@
 package com.nutripulse.ai;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.JavascriptInterface;
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
+import androidx.core.app.ActivityCompat;
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -12,6 +23,9 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    private static final String NOTIFICATION_CHANNEL_ID = "nutripulse_reminders";
+    private static final int NOTIFICATION_PERM_REQUEST_CODE = 1001;
+    private static final String POST_NOTIFICATIONS_PERMISSION = "android.permission.POST_NOTIFICATIONS";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -40,6 +54,125 @@ public class MainActivity extends BridgeActivity {
                 return WindowInsetsCompat.CONSUMED;
             });
             ViewCompat.requestApplyInsets(contentView);
+        }
+
+        createNotificationChannel();
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            getBridge().getWebView().addJavascriptInterface(new NutriPulseAndroidBridge(), "NutriPulseAndroid");
+        }
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                NOTIFICATION_CHANNEL_ID,
+                "NutriPulse Reminders",
+                NotificationManager.IMPORTANCE_HIGH
+            );
+            channel.setDescription("Meal, hydration, workout, and milestone reminders");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager != null) {
+                manager.createNotificationChannel(channel);
+            }
+        }
+    }
+
+    private boolean hasNotificationPermissionInternal() {
+        if (Build.VERSION.SDK_INT < 33) {
+            return true;
+        }
+        return ContextCompat.checkSelfPermission(this, POST_NOTIFICATIONS_PERMISSION)
+            == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+        int requestCode,
+        @NonNull String[] permissions,
+        @NonNull int[] grantResults
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == NOTIFICATION_PERM_REQUEST_CODE && getBridge() != null) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            getBridge().eval(
+                "window.dispatchEvent(new CustomEvent('nutripulse-notif-permission', { detail: { granted: "
+                    + granted
+                    + " } }));",
+                null
+            );
+        }
+    }
+
+    private class NutriPulseAndroidBridge {
+        @JavascriptInterface
+        public boolean isAvailable() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public boolean hasPermission() {
+            return hasNotificationPermissionInternal();
+        }
+
+        @JavascriptInterface
+        public void requestPermission() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && !hasNotificationPermissionInternal()) {
+                    ActivityCompat.requestPermissions(
+                        MainActivity.this,
+                        new String[] { POST_NOTIFICATIONS_PERMISSION },
+                        NOTIFICATION_PERM_REQUEST_CODE
+                    );
+                } else if (getBridge() != null) {
+                    getBridge().eval(
+                        "window.dispatchEvent(new CustomEvent('nutripulse-notif-permission', { detail: { granted: true } }));",
+                        null
+                    );
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean showNotification(String title, String body) {
+            if (!hasNotificationPermissionInternal()) {
+                return false;
+            }
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            if (manager == null) {
+                return false;
+            }
+
+            Intent launchIntent = new Intent(MainActivity.this, MainActivity.class);
+            launchIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            int pendingFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+                : PendingIntent.FLAG_UPDATE_CURRENT;
+            PendingIntent pendingIntent = PendingIntent.getActivity(
+                MainActivity.this,
+                0,
+                launchIntent,
+                pendingFlags
+            );
+
+            int iconRes = getApplicationInfo().icon;
+            if (iconRes == 0) {
+                iconRes = android.R.drawable.ic_dialog_info;
+            }
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(
+                MainActivity.this,
+                NOTIFICATION_CHANNEL_ID
+            )
+                .setSmallIcon(iconRes)
+                .setContentTitle(title != null && !title.isEmpty() ? title : "NutriPulse AI")
+                .setContentText(body != null ? body : "")
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(body != null ? body : ""))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent);
+
+            manager.notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
+            return true;
         }
     }
 }

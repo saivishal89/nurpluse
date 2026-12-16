@@ -10,6 +10,7 @@ interface WaterTrackerProps {
   onAddWater: (amountMl: number) => void;
   onResetWater: () => void;
   onToggleReminder: (id: string) => void;
+  onOpenNotifications?: () => void;
 }
 
 const GLASS_ML = 250;
@@ -20,7 +21,8 @@ export function WaterTracker({
   reminders,
   onAddWater,
   onResetWater,
-  onToggleReminder
+  onToggleReminder,
+  onOpenNotifications
 }: WaterTrackerProps) {
   const [customMl, setCustomMl] = useState(350);
   const totalGlasses = Math.max(8, Math.ceil(waterTargetMl / GLASS_ML));
@@ -128,10 +130,21 @@ export function WaterTracker({
 
       {/* Scheduled Hydration Reminders */}
       <div className="glass-card rounded-[28px] p-5 sm:p-6">
-        <h2 className="text-[15px] font-semibold text-slate-900 flex items-center gap-2 mb-3.5">
-          <Bell className="w-4 h-4 text-blue-600" />
-          Smart Reminders
-        </h2>
+        <div className="flex items-center justify-between gap-2 mb-3.5">
+          <h2 className="text-[15px] font-semibold text-slate-900 flex items-center gap-2">
+            <Bell className="w-4 h-4 text-blue-600" />
+            Smart Reminders
+          </h2>
+          {onOpenNotifications && (
+            <button
+              type="button"
+              onClick={onOpenNotifications}
+              className="px-3 py-1 rounded-full neu-btn-soft text-[11px] font-semibold text-blue-600"
+            >
+              Configure Alerts
+            </button>
+          )}
+        </div>
         <div className="grid sm:grid-cols-2 gap-2.5 sm:gap-3">
           {reminders.map((r) => (
             <button

@@ -1,4 +1,4 @@
-import { Bot, Camera, Droplets, Flame, PieChart, Plus, Trash2, Utensils } from 'lucide-react';
+import { Bell, Bot, Camera, Droplets, Flame, PieChart, Plus, Trash2, Utensils } from 'lucide-react';
 import { ActiveTab, FoodLogEntry, UserProfile, WaterLog, WeightLogEntry } from '../types';
 import { WeightTracker } from './WeightTracker';
 import { BmiTrajectoryChart } from './BmiTrajectoryChart';
@@ -12,6 +12,7 @@ interface DashboardProps {
   onNavigate: (tab: ActiveTab) => void;
   onOpenManualFood: () => void;
   onOpenProfile?: () => void;
+  onOpenNotifications?: () => void;
   onDeleteFoodLog: (id: string) => void;
   onAddWater: (amountMl: number) => void;
   onAddWeightLog: (weightKg: number, note?: string) => void;
@@ -26,6 +27,7 @@ export function Dashboard({
   onNavigate,
   onOpenManualFood,
   onOpenProfile,
+  onOpenNotifications,
   onDeleteFoodLog,
   onAddWater,
   onAddWeightLog,
@@ -181,15 +183,26 @@ export function Dashboard({
         {/* 2. Quick Actions & 3. Quick Hydration */}
         <div className="space-y-3.5 sm:space-y-5">
           <div className="glass-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900">Quick Actions</h2>
-              <button
-                onClick={() => onNavigate('reports')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full neu-btn-soft text-[11px] font-semibold text-blue-600"
-              >
-                <PieChart className="w-3 h-3" />
-                Insights
-              </button>
+              <div className="flex items-center gap-1.5">
+                {onOpenNotifications && (
+                  <button
+                    onClick={onOpenNotifications}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full neu-btn-soft text-[11px] font-semibold text-slate-700 hover:text-blue-600"
+                  >
+                    <Bell className="w-3 h-3 text-blue-600" />
+                    Reminders
+                  </button>
+                )}
+                <button
+                  onClick={() => onNavigate('reports')}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full neu-btn-soft text-[11px] font-semibold text-blue-600"
+                >
+                  <PieChart className="w-3 h-3" />
+                  Insights
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <button
@@ -260,6 +273,7 @@ export function Dashboard({
       <div className="grid lg:grid-cols-2 gap-4 sm:gap-6">
         <WeightTracker
           weightLogs={weightLogs}
+          currentWeightKg={profile.weightKg}
           targetWeightKg={profile.targetWeightKg}
           onAddWeightLog={onAddWeightLog}
         />

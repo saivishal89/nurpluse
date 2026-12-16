@@ -1,11 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { AppNotification, NotificationSettings } from '../types';
+import { AppNotification, NotificationSettings, WaterReminder } from '../types';
+import { getLocalDateKey } from '../utils/date';
 import { dispatchBrowserNotification } from '../utils/notifications';
 import { soundEngine } from '../utils/sound';
 
 export function useNotificationScheduler(
   settings: NotificationSettings,
-  onTriggerNotification: (notification: Omit<AppNotification, 'id' | 'timestamp' | 'read'>) => void
+  onTriggerNotification: (notification: Omit<AppNotification, 'id' | 'timestamp' | 'read'>) => void,
+  waterReminders: WaterReminder[] = []
 ) {
   const lastFiredRef = useRef<Record<string, string>>({});
 
@@ -15,9 +17,9 @@ export function useNotificationScheduler(
     const checkSchedule = () => {
       const now = new Date();
       const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      const dateKey = now.toISOString().split('T')[0];
+      const dateKey = getLocalDateKey(now);
 
-      const fireOncePerDay = (
+      const fireOncePerMinute = (
         key: string,
         title: string,
         body: string,
@@ -33,22 +35,58 @@ export function useNotificationScheduler(
 
       if (settings.mealReminders) {
         if (hhmm === settings.breakfastTime) {
-          fireOncePerDay('breakfast', 'Breakfast Fuel Reminder', 'Time to log your morning meal and hit your protein start.', 'meal');
-        } else if (hhmm === settings.lunchTime) {
-          fireOncePerDay('lunch', 'Lunch Check-In', 'Keep your afternoon energy steady—log your lunch macros.', 'meal');
-        } else if (hhmm === settings.dinnerTime) {
-          fireOncePerDay('dinner', 'Dinner Balance', 'Review your remaining macros before dinner.', 'meal');
+          fireOncePerMinute(
+            'breakfast',
+            'Breakfast Fuel Reminder',
+            'Time to log your morning meal and hit your protein start.',
+            'meal'
+          );
+        }
+        if (hhmm === settings.lunchTime) {
+          fireOncePerMinute(
+            'lunch',
+            'Lunch Check-In',
+            'Keep your afternoon energy steady—log your lunch macros.',
+            'meal'
+          );
+        }
+        if (hhmm === settings.dinnerTime) {
+          fireOncePerMinute(
+            'dinner',
+            'Dinner Balance',
+            'Review your remaining macros before dinner.',
+            'meal'
+          );
         }
       }
 
       if (settings.workoutReminders && hhmm === settings.workoutTime) {
-        fireOncePerDay('workout', 'Workout Window Open', 'Your scheduled training session is up. Let’s get moving!', 'workout');
+        fireOncePerMinute(
+          'workout',
+          'Workout Window Open',
+          'Your scheduled training session is up. Let’s get moving!',
+          'workout'
+        );
+      }
+
+      if (settings.hydrationReminders) {
+        for (const wr of waterReminders) {
+          if (wr.enabled && hhmm === wr.time) {
+            fireOncePerMinute(
+              `water-${wr.id}`,
+              wr.label || 'Hydration Reminder',
+              'Drink a 250 ml glass of water to stay on pace for your daily goal.',
+              'hydration'
+            );
+          }
+        }
       }
     };
 
-    const interval = window.setInterval(checkSchedule, 30000);
+    checkSchedule();
+    const interval = window.setInterval(checkSchedule, 20000);
     return () => window.clearInterval(interval);
-  }, [settings, onTriggerNotification]);
+  }, [settings, waterReminders, onTriggerNotification]);
 
   useEffect(() => {
     if (!settings.enabled || !settings.hydrationReminders) return;

@@ -46,7 +46,11 @@ export function NumericInput({
     if (nextRaw === '' || nextRaw === '.') return;
     const parsed = Number(nextRaw);
     if (!Number.isNaN(parsed)) {
-      onValueChange(parsed);
+      const aboveMin = min === undefined || parsed >= min;
+      const belowMax = max === undefined || parsed <= max;
+      if (aboveMin && belowMax) {
+        onValueChange(parsed);
+      }
     }
   };
 

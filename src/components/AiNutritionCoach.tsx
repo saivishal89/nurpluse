@@ -1,7 +1,250 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Bot, History, Plus, RefreshCw, Send, Sparkles, X } from 'lucide-react';
 import { ChatMessage, ChatSession, UserProfile } from '../types';
 import { fetchApiJson, sanitizeErrorMessage } from '../utils/api';
+
+function cleanLatexAndArtifacts(raw: string): string {
+  let text = raw.replace(/\r\n/g, '\n');
+
+  // Unwrap \text{...} and \mathrm{...}
+  for (let i = 0; i < 3; i += 1) {
+    text = text.replace(/\\(?:text|mathrm|mathbf|textbf)\{([^{}]*)\}/g, '$1');
+  }
+  // Convert \frac{a}{b} (after unwrapping inner braces) into readable (a ÷ b)
+  for (let i = 0; i < 3; i += 1) {
+    text = text.replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, '($1 ÷ $2)');
+  }
+
+  return text
+    .replace(/\\\[|\\\]|\\\(|\\\)|\$\$/g, '')
+    .replace(/\\approx/g, '≈')
+    .replace(/\\times/g, '×')
+    .replace(/\\cdot/g, '·')
+    .replace(/\\div/g, '÷')
+    .replace(/\\geq?/g, '≥')
+    .replace(/\\leq?/g, '≤')
+    .replace(/\\rightarrow|\\to/g, '→')
+    .replace(/\\_/g, '_')
+    .replace(/\\([a-zA-Z]+)/g, '')
+    .replace(/`/g, '')
+    .trim();
+}
+
+function renderInlineFormatted(line: string) {
+  const cleaned = line.replace(/\*\*\*/g, '');
+  const parts = cleaned.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    // Strip stray unclosed bold markers or single markdown italics markers
+    const plain = part.replace(/\*\*/g, '').replace(/(^|\s)\*([^*\n]+)\*(?=\s|$|[.,;:!?])/g, '$1$2');
+    return <Fragment key={idx}>{plain}</Fragment>;
+  });
+}
+
+type CoachBlock =
+  | { type: 'heading'; text: string }
+  | { type: 'table'; headers: string[]; rows: string[][] }
+  | { type: 'bullet'; items: string[] }
+  | { type: 'numbered'; items: Array<{ num: string; text: string }> }
+  | { type: 'paragraph'; text: string };
+
+function parseCoachBlocks(raw: string): CoachBlock[] {
+  const lines = cleanLatexAndArtifacts(raw).split('\n');
+  const blocks: CoachBlock[] = [];
+
+  let i = 0;
+  while (i < lines.length) {
+    const trimmed = lines[i].trim();
+
+    if (!trimmed || /^[-_*]{3,}$/.test(trimmed)) {
+      i += 1;
+      continue;
+    }
+
+    // Markdown / Pipe table block
+    if (trimmed.includes('|') && trimmed.startsWith('|')) {
+      const tableLines: string[] = [];
+      while (i < lines.length && lines[i].trim().includes('|')) {
+        tableLines.push(lines[i].trim());
+        i += 1;
+      }
+      const parsedRows = tableLines
+        .filter((l) => !/^\|?[\s:|-]+\|?$/.test(l))
+        .map((l) =>
+          l
+            .replace(/^\|/, '')
+            .replace(/\|$/, '')
+            .split('|')
+            .map((cell) => cell.trim())
+        )
+        .filter((row) => row.some(Boolean));
+
+      if (parsedRows.length >= 2) {
+        blocks.push({ type: 'table', headers: parsedRows[0], rows: parsedRows.slice(1) });
+      } else {
+        for (const r of parsedRows) {
+          blocks.push({ type: 'paragraph', text: r.join(' — ') });
+        }
+      }
+      continue;
+    }
+
+    // Heading (# / ## / ### or standalone **Header** line)
+    if (/^#{1,6}\s+/.test(trimmed)) {
+      blocks.push({ type: 'heading', text: trimmed.replace(/^#{1,6}\s+/, '').replace(/\*\*/g, '') });
+      i += 1;
+      continue;
+    }
+
+    if (/^\*\*[^*]+\*\*:?$/.test(trimmed) && trimmed.length <= 72) {
+      blocks.push({ type: 'heading', text: trimmed.replace(/\*\*/g, '').replace(/:$/, '') });
+      i += 1;
+      continue;
+    }
+
+    // Bullet list
+    if (/^([•*-])\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^([•*-])\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^([•*-])\s+/, ''));
+        i += 1;
+      }
+      blocks.push({ type: 'bullet', items });
+      continue;
+    }
+
+    // Numbered list
+    if (/^\d+[.)]\s+/.test(trimmed)) {
+      const items: Array<{ num: string; text: string }> = [];
+      while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) {
+        const lineText = lines[i].trim();
+        const m = lineText.match(/^(\d+)[.)]\s+(.*)$/);
+        if (m) {
+          items.push({ num: m[1], text: m[2] });
+        }
+        i += 1;
+      }
+      blocks.push({ type: 'numbered', items });
+      continue;
+    }
+
+    // Standard paragraph lines grouped until break or block marker
+    const paraLines: string[] = [trimmed];
+    i += 1;
+    while (i < lines.length) {
+      const next = lines[i].trim();
+      if (
+        !next ||
+        /^#{1,6}\s+/.test(next) ||
+        /^[-_*]{3,}$/.test(next) ||
+        (next.includes('|') && next.startsWith('|')) ||
+        /^([•*-])\s+/.test(next) ||
+        /^\d+[.)]\s+/.test(next) ||
+        (/^\*\*[^*]+\*\*:?$/.test(next) && next.length <= 72)
+      ) {
+        break;
+      }
+      paraLines.push(next);
+      i += 1;
+    }
+    blocks.push({ type: 'paragraph', text: paraLines.join(' ') });
+  }
+
+  return blocks;
+}
+
+function CoachMessageContent({ content }: { content: string }) {
+  const blocks = parseCoachBlocks(content);
+  return (
+    <div className="space-y-2.5 text-[13px] sm:text-sm leading-relaxed text-slate-700">
+      {blocks.map((block, idx) => {
+        if (block.type === 'heading') {
+          return (
+            <div
+              key={idx}
+              className={`flex items-center gap-2 text-xs sm:text-[13px] font-bold text-slate-900 ${
+                idx > 0 ? 'pt-2 border-t border-slate-200/70' : ''
+              }`}
+            >
+              <span className="w-1.5 h-3.5 rounded-full bg-blue-600 shrink-0" />
+              <span>{block.text}</span>
+            </div>
+          );
+        }
+
+        if (block.type === 'table') {
+          return (
+            <div key={idx} className="inset-surface rounded-2xl overflow-hidden my-1">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-white/60 border-b border-slate-200/70">
+                    {block.headers.map((h, hi) => (
+                      <th key={hi} className="px-3 py-2 font-bold text-slate-800">
+                        {renderInlineFormatted(h)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, ri) => (
+                    <tr key={ri} className="border-b border-slate-200/50 last:border-b-0">
+                      {row.map((cell, ci) => (
+                        <td
+                          key={ci}
+                          className={`px-3 py-1.5 ${
+                            ci === 0 ? 'font-medium text-slate-600' : 'font-semibold text-slate-900 font-mono-num'
+                          }`}
+                        >
+                          {renderInlineFormatted(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        }
+
+        if (block.type === 'bullet') {
+          return (
+            <ul key={idx} className="space-y-1.5">
+              {block.items.map((item, ii) => (
+                <li key={ii} className="flex items-start gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600 mt-2 shrink-0" />
+                  <span className="flex-1">{renderInlineFormatted(item)}</span>
+                </li>
+              ))}
+            </ul>
+          );
+        }
+
+        if (block.type === 'numbered') {
+          return (
+            <ol key={idx} className="space-y-1.5">
+              {block.items.map((item, ii) => (
+                <li key={ii} className="flex items-start gap-2">
+                  <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-mono-num text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    {item.num}
+                  </span>
+                  <span className="flex-1">{renderInlineFormatted(item.text)}</span>
+                </li>
+              ))}
+            </ol>
+          );
+        }
+
+        return <p key={idx}>{renderInlineFormatted(block.text)}</p>;
+      })}
+    </div>
+  );
+}
 
 interface AiNutritionCoachProps {
   profile: UserProfile;
@@ -257,12 +500,12 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
           return (
             <div key={msg.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
               <div
-                className={`max-w-[88%] sm:max-w-[80%] rounded-[22px] p-4 text-sm leading-relaxed whitespace-pre-wrap ${
+                className={`max-w-[90%] sm:max-w-[82%] rounded-[22px] p-3.5 sm:p-4 text-sm leading-relaxed ${
                   isUser
-                    ? 'neu-btn-primary text-white'
+                    ? 'neu-btn-primary text-white whitespace-pre-wrap'
                     : isError
                       ? 'bg-rose-50 border border-rose-200 text-rose-700'
-                      : 'glass-card text-slate-800 space-y-2'
+                      : 'glass-card text-slate-800 space-y-2.5'
                 }`}
               >
                 {!isUser && !isError && (
@@ -271,7 +514,11 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
                     <span>NutriPulse Coach</span>
                   </div>
                 )}
-                <div>{msg.content}</div>
+                {isUser || isError ? (
+                  <div>{msg.content}</div>
+                ) : (
+                  <CoachMessageContent content={msg.content} />
+                )}
                 {isError && (
                   <button
                     onClick={() => retryLastUserMessage(msg.id)}

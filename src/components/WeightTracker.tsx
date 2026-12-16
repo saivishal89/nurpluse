@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Area,
   AreaChart,
@@ -11,27 +11,33 @@ import {
 } from 'recharts';
 import { Scale, Plus } from 'lucide-react';
 import { WeightLogEntry } from '../types';
+import { NumericInput } from './NumericInput';
 
 interface WeightTrackerProps {
   weightLogs: WeightLogEntry[];
+  currentWeightKg: number;
   targetWeightKg: number;
   onAddWeightLog: (weightKg: number, note?: string) => void;
 }
 
 export function WeightTracker({
   weightLogs,
+  currentWeightKg,
   targetWeightKg,
   onAddWeightLog
 }: WeightTrackerProps) {
-  const latest = weightLogs[weightLogs.length - 1]?.weightKg ?? targetWeightKg;
-  const [weightInput, setWeightInput] = useState(String(latest));
+  const latest = weightLogs[weightLogs.length - 1]?.weightKg ?? currentWeightKg;
+  const [weightInput, setWeightInput] = useState(latest);
   const [noteInput, setNoteInput] = useState('');
+
+  useEffect(() => {
+    setWeightInput(latest);
+  }, [latest]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const val = parseFloat(weightInput);
-    if (Number.isNaN(val) || val < 30 || val > 300) return;
-    onAddWeightLog(Number(val.toFixed(1)), noteInput.trim() || undefined);
+    if (!Number.isFinite(weightInput) || weightInput < 30 || weightInput > 300) return;
+    onAddWeightLog(Number(weightInput.toFixed(1)), noteInput.trim() || undefined);
     setNoteInput('');
   };
 
@@ -92,13 +98,13 @@ export function WeightTracker({
       </div>
 
       <form onSubmit={handleSubmit} className="mt-4 pt-4 border-t border-slate-200/80 flex flex-wrap gap-2">
-        <input
-          type="number"
-          step="0.1"
-          min="30"
-          max="300"
+        <NumericInput
+          allowDecimal
+          min={30}
+          max={300}
           value={weightInput}
-          onChange={(e) => setWeightInput(e.target.value)}
+          fallback={latest}
+          onValueChange={setWeightInput}
           className="w-24 px-3 py-1.5 rounded-full neu-input text-sm font-mono-num"
           placeholder="kg"
         />

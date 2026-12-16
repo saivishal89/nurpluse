@@ -11,7 +11,11 @@ import {
   Gender,
   UserProfile
 } from '../types';
-import { recomputeProfileTargets } from '../utils/calculator';
+import {
+  cmToFeetInches,
+  feetInchesToCm,
+  recomputeProfileTargets
+} from '../utils/calculator';
 
 interface ProfileModalProps {
   profile: UserProfile;
@@ -31,7 +35,9 @@ export function ProfileModal({
   onClose
 }: ProfileModalProps) {
   const [draft, setDraft] = useState<UserProfile>(() => recomputeProfileTargets(profile));
+  const [heightUnit, setHeightUnit] = useState<'cm' | 'ft'>('cm');
   const [allergyInput, setAllergyInput] = useState(profile.allergiesList.join(', '));
+  const { feet, inches } = cmToFeetInches(draft.heightCm);
 
   const updateField = <K extends keyof UserProfile>(key: K, value: UserProfile[K]) => {
     const resetsTargets =
@@ -148,7 +154,9 @@ export function ProfileModal({
           <div className="inset-surface rounded-2xl p-3">
             <div className="text-[11px] font-semibold text-blue-600">Target · BMI {draft.bmi}</div>
             <div className="font-mono-num font-bold text-blue-600 text-sm sm:text-base mt-0.5">{draft.targetCalories}</div>
-            <div className="text-[10px] font-mono-num text-emerald-600 font-semibold">{draft.bmiCategory}</div>
+            <div className="text-[10px] font-mono-num text-emerald-600 font-semibold">
+              {draft.bmiCategory} · {(draft.heightCm / 100).toFixed(2)}m
+            </div>
           </div>
         </div>
 
@@ -190,15 +198,64 @@ export function ProfileModal({
 
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
-              <label className="text-xs font-medium text-slate-600 block mb-1">Height (cm)</label>
-              <NumericInput
-                min={100}
-                max={250}
-                value={draft.heightCm}
-                fallback={172}
-                onValueChange={(next) => updateField('heightCm', next)}
-                className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm font-mono-num"
-              />
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-medium text-slate-600">
+                  Height ({heightUnit === 'cm' ? 'cm' : 'ft / in'})
+                </label>
+                <div className="inline-flex rounded-full bg-white/70 p-0.5 text-[10px] font-semibold border border-slate-200/80">
+                  <button
+                    type="button"
+                    onClick={() => setHeightUnit('cm')}
+                    className={`px-2 py-0.5 rounded-full ${
+                      heightUnit === 'cm' ? 'bg-blue-600 text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    cm
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHeightUnit('ft')}
+                    className={`px-2 py-0.5 rounded-full ${
+                      heightUnit === 'ft' ? 'bg-blue-600 text-white' : 'text-slate-600'
+                    }`}
+                  >
+                    ft/in
+                  </button>
+                </div>
+              </div>
+              {heightUnit === 'cm' ? (
+                <NumericInput
+                  allowDecimal
+                  min={100}
+                  max={250}
+                  value={draft.heightCm}
+                  fallback={172}
+                  onValueChange={(next) => updateField('heightCm', next)}
+                  className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm font-mono-num"
+                />
+              ) : (
+                <div className="grid grid-cols-2 gap-1.5">
+                  <NumericInput
+                    min={3}
+                    max={8}
+                    value={feet}
+                    fallback={5}
+                    onValueChange={(nextFt) => updateField('heightCm', feetInchesToCm(nextFt, inches))}
+                    className="w-full px-2.5 py-2 rounded-2xl neu-input text-sm font-mono-num text-center"
+                    aria-label="Height feet"
+                  />
+                  <NumericInput
+                    allowDecimal
+                    min={0}
+                    max={11.9}
+                    value={inches}
+                    fallback={0}
+                    onValueChange={(nextIn) => updateField('heightCm', feetInchesToCm(feet, nextIn))}
+                    className="w-full px-2.5 py-2 rounded-2xl neu-input text-sm font-mono-num text-center"
+                    aria-label="Height inches"
+                  />
+                </div>
+              )}
             </div>
             <div>
               <label className="text-xs font-medium text-slate-600 block mb-1">Current Weight (kg)</label>

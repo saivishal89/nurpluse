@@ -102,13 +102,34 @@ export function calculateWaterTargetMl(weightKg: number, activityLevel: Activity
   return Math.round(totalLiters * 1000);
 }
 
+export function cmToFeetInches(heightCm: number): { feet: number; inches: number } {
+  const safeCm = Math.min(Math.max(Number(heightCm) || 170, 100), 250);
+  const totalInches = safeCm / 2.54;
+  let feet = Math.floor(totalInches / 12);
+  let inches = Number((totalInches - feet * 12).toFixed(1));
+  if (inches >= 12) {
+    feet += 1;
+    inches = 0;
+  }
+  return { feet, inches };
+}
+
+export function feetInchesToCm(feet: number, inches: number): number {
+  const safeFeet = Math.min(Math.max(Number(feet) || 0, 3), 8);
+  const safeInches = Math.min(Math.max(Number(inches) || 0, 0), 11.9);
+  const cm = (safeFeet * 12 + safeInches) * 2.54;
+  return Number(Math.min(Math.max(cm, 100), 250).toFixed(1));
+}
+
 export function calculateBMI(weightKg: number, heightCm: number): {
   bmi: number;
   category: UserProfile['bmiCategory'];
   healthyRangeKg: [number, number];
 } {
-  const heightM = Math.max(heightCm / 100, 1.0);
-  const bmi = Number((weightKg / (heightM * heightM)).toFixed(1));
+  const safeWeight = Math.min(Math.max(Number(weightKg) || 70, 25), 350);
+  const safeHeightCm = Math.min(Math.max(Number(heightCm) || 170, 100), 250);
+  const heightM = safeHeightCm / 100;
+  const bmi = Number((safeWeight / (heightM * heightM)).toFixed(1));
 
   let category: UserProfile['bmiCategory'] = 'Normal';
   if (bmi < 18.5) category = 'Underweight';

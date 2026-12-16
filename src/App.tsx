@@ -25,9 +25,10 @@ import {
   DEFAULT_WEIGHT_LOGS,
   DEFAULT_WORKOUT_PLAN
 } from './data/mockData';
-import { calculateBMI, sanitizeAndRecomputeProfile } from './utils/calculator';
+import { calculateBMI, recomputeProfileTargets, sanitizeAndRecomputeProfile } from './utils/calculator';
 import { getLocalDateKey } from './utils/date';
 import {
+  dispatchBrowserNotification,
   loadNotifications,
   loadNotificationSettings,
   saveNotifications,
@@ -212,7 +213,15 @@ function AuthenticatedApp({
     []
   );
 
-  useNotificationScheduler(notificationSettings, pushNotification);
+  useNotificationScheduler(notificationSettings, pushNotification, waterReminders);
+
+  const handleSendTestNotification = () => {
+    const title = 'NutriPulse AI Reminder';
+    const body = 'Alerts, sound chimes, and meal/hydration reminders are active!';
+    if (notificationSettings.soundEnabled) soundEngine.playNotification();
+    dispatchBrowserNotification(title, body);
+    pushNotification({ title, body, type: 'system' });
+  };
 
   const awardXpAndUnlock = useCallback(
     (xpAmount: number, milestoneId?: string) => {
@@ -323,7 +332,7 @@ function AuthenticatedApp({
   };
 
   const handleAddWeightLog = (weightKg: number, note?: string) => {
-    const { bmi, category } = calculateBMI(weightKg, profile.heightCm);
+    const { bmi } = calculateBMI(weightKg, profile.heightCm);
     const entry: WeightLogEntry = {
       id: `wl-${Date.now()}`,
       date: todayIso,
@@ -332,7 +341,15 @@ function AuthenticatedApp({
       note
     };
     setWeightLogs((prev) => [...prev, entry]);
-    setProfile((prev) => ({ ...prev, weightKg, bmi, bmiCategory: category }));
+    setProfile((prev) =>
+      recomputeProfileTargets({
+        ...prev,
+        weightKg,
+        customCalories: null,
+        dailyBurnTarget: undefined,
+        profileConfigured: true
+      })
+    );
     if (notificationSettings.soundEnabled) soundEngine.playSuccess();
     awardXpAndUnlock(30);
   };
@@ -370,6 +387,7 @@ function AuthenticatedApp({
             onNavigate={setActiveTab}
             onOpenManualFood={() => setShowManualFoodModal(true)}
             onOpenProfile={() => setShowProfileModal(true)}
+            onOpenNotifications={() => setShowNotificationModal(true)}
             onDeleteFoodLog={handleDeleteFoodLog}
             onAddWater={handleAddWater}
             onAddWeightLog={handleAddWeightLog}
@@ -411,6 +429,7 @@ function AuthenticatedApp({
             onAddWater={handleAddWater}
             onResetWater={handleResetWater}
             onToggleReminder={handleToggleWaterReminder}
+            onOpenNotifications={() => setShowNotificationModal(true)}
           />
         )}
 
@@ -510,6 +529,7 @@ function AuthenticatedApp({
           notifications={notifications}
           settings={notificationSettings}
           onUpdateSettings={setNotificationSettings}
+          onSendTestNotification={handleSendTestNotification}
           onMarkAllRead={() =>
             setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
           }
