@@ -66,10 +66,28 @@ export function calculateMacros(
   goal: FitnessGoal
 ) {
   const splits = getMacroSplits(diet, goal);
+  const proteinGrams = Math.round((targetCalories * splits.protein) / 4);
+
+  if (diet === 'keto') {
+    const carbsGrams = Math.round((targetCalories * splits.carbs) / 4);
+    const remainingForFat = Math.max(0, targetCalories - proteinGrams * 4 - carbsGrams * 4);
+    const fatGrams = Math.max(20, Math.round(remainingForFat / 9));
+    return {
+      proteinGrams,
+      carbsGrams,
+      fatGrams,
+      fiberGrams: Math.max(25, Math.round((targetCalories / 1000) * 14))
+    };
+  }
+
+  const fatGrams = Math.round((targetCalories * splits.fat) / 9);
+  const remainingForCarbs = Math.max(0, targetCalories - proteinGrams * 4 - fatGrams * 9);
+  const carbsGrams = Math.round(remainingForCarbs / 4);
+
   return {
-    proteinGrams: Math.round((targetCalories * splits.protein) / 4),
-    carbsGrams: Math.round((targetCalories * splits.carbs) / 4),
-    fatGrams: Math.round((targetCalories * splits.fat) / 9),
+    proteinGrams,
+    carbsGrams,
+    fatGrams,
     fiberGrams: Math.max(25, Math.round((targetCalories / 1000) * 14))
   };
 }
@@ -108,15 +126,17 @@ export function recomputeProfileTargets(profile: UserProfile): UserProfile {
   const bmr = calculateBMR(profile.weightKg, profile.heightCm, profile.age, profile.gender);
   const tdee = calculateTDEE(bmr, profile.activityLevel);
   const computedCalories = calculateTargetCalories(tdee, profile.goal, profile.gender);
-  const targetCalories =
-    typeof profile.customCalories === 'number' && profile.customCalories >= 1200
-      ? Math.round(profile.customCalories)
-      : computedCalories;
+  const validCustom =
+    typeof profile.customCalories === 'number' &&
+    Number.isFinite(profile.customCalories) &&
+    profile.customCalories >= 1200 &&
+    profile.customCalories <= 4500;
+  const targetCalories = validCustom ? Math.round(profile.customCalories as number) : computedCalories;
   const macros = calculateMacros(targetCalories, profile.dietaryPreference, profile.goal);
   const waterTargetMl = calculateWaterTargetMl(profile.weightKg, profile.activityLevel);
   const { bmi, category } = calculateBMI(profile.weightKg, profile.heightCm);
   const dailyBurnTarget =
-    typeof profile.dailyBurnTarget === 'number' && profile.dailyBurnTarget >= 0
+    typeof profile.dailyBurnTarget === 'number' && Number.isFinite(profile.dailyBurnTarget) && profile.dailyBurnTarget >= 0
       ? Math.round(profile.dailyBurnTarget)
       : Math.max(0, tdee - Math.round(bmr * 1.2));
 
@@ -131,4 +151,48 @@ export function recomputeProfileTargets(profile: UserProfile): UserProfile {
     bmi,
     bmiCategory: category
   };
+}
+
+export function sanitizeAndRecomputeProfile(stored: UserProfile): UserProfile {
+  const safeAge = Number.isFinite(stored.age) ? Math.min(Math.max(stored.age, 13), 100) : 25;
+  const safeHeight = Number.isFinite(stored.heightCm) ? Math.min(Math.max(stored.heightCm, 100), 250) : 172;
+  const safeWeight = Number.isFinite(stored.weightKg) ? Math.min(Math.max(stored.weightKg, 30), 300) : 70;
+  const safeTargetWeight = Number.isFinite(stored.targetWeightKg)
+    ? Math.min(Math.max(stored.targetWeightKg, 30), 300)
+    : safeWeight;
+
+  const bmr = calculateBMR(safeWeight, safeHeight, safeAge, stored.gender || 'male');
+  const tdee = calculateTDEE(bmr, stored.activityLevel || 'moderate');
+
+  // Clear contradictory custom calorie overrides (e.g. accidental 3900 kcal on a Shred goal)
+  let customCalories = stored.customCalories ?? null;
+  let dailyBurnTarget = stored.dailyBurnTarget;
+  if (typeof customCalories === 'number') {
+    const contradictsShred = stored.goal === 'shred' && customCalories > tdee;
+    const contradictsBounds = customCalories < 1200 || customCalories > 4500 || customCalories > tdee * 1.45;
+    if (!Number.isFinite(customCalories) || contradictsShred || contradictsBounds) {
+      customCalories = null;
+      dailyBurnTarget = undefined;
+    }
+  }
+
+  const inferredConfigured =
+    typeof stored.profileConfigured === 'boolean'
+      ? stored.profileConfigured
+      : safeWeight !== 70 ||
+        safeHeight !== 172 ||
+        safeAge !== 25 ||
+        stored.goal !== 'recomp' ||
+        stored.dietaryPreference !== 'balanced';
+
+  return recomputeProfileTargets({
+    ...stored,
+    age: safeAge,
+    heightCm: safeHeight,
+    weightKg: safeWeight,
+    targetWeightKg: safeTargetWeight,
+    customCalories,
+    dailyBurnTarget,
+    profileConfigured: inferredConfigured
+  });
 }

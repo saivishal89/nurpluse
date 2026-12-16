@@ -103,20 +103,20 @@ function verifySessionToken(token: string | undefined): AuthSessionUser | null {
   }
 }
 
-app.use(express.json({ limit: '15mb' }));
+function isAllowedOrigin(origin: string): boolean {
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) return true;
+  if (origin === 'capacitor://localhost' || origin === 'ionic://localhost') return true;
+  const appOrigin = process.env.APP_URL?.trim().replace(/\/+$/, '');
+  if (appOrigin && origin === appOrigin) return true;
+  const vercelOrigin = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : '';
+  if (vercelOrigin && origin === vercelOrigin) return true;
+  return false;
+}
 
-// CORS headers for PWA manifests, icons, and Capacitor Android app requests
+// CORS headers BEFORE body parsing so even 400/413 errors return proper CORS + JSON headers
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  const allowedOrigins = new Set([
-    'http://localhost',
-    'https://localhost',
-    'capacitor://localhost',
-    'http://localhost:3000',
-    'http://127.0.0.1:3000'
-  ]);
-
-  if (origin && allowedOrigins.has(origin)) {
+  if (origin && isAllowedOrigin(origin)) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
@@ -137,6 +137,29 @@ app.use((req, res, next) => {
   next();
 });
 
+app.use(express.json({ limit: '6mb' }));
+
+app.use((err: unknown, req: Request, res: Response, next: express.NextFunction) => {
+  if (!err) {
+    next();
+    return;
+  }
+  const errObj = err as { type?: string; status?: number; message?: string };
+  if (errObj.type === 'entity.too.large' || errObj.status === 413) {
+    console.error(`[NutriPulse API] ${req.path} rejected (413): Payload too large`);
+    res.status(413).json({
+      error: 'Uploaded photo is too large. Please upload a smaller image or retake it.'
+    });
+    return;
+  }
+  if (errObj.type === 'entity.parse.failed' || err instanceof SyntaxError) {
+    console.error(`[NutriPulse API] ${req.path} rejected (400): Malformed JSON payload`);
+    res.status(400).json({ error: 'Invalid request payload format.' });
+    return;
+  }
+  next(err);
+});
+
 app.get(['/manifest.webmanifest', '/manifest.json'], (req: Request, res: Response) => {
   const filename = req.path.replace(/^\//, '');
   const publicPath = path.resolve(process.cwd(), 'public', filename);
@@ -153,6 +176,21 @@ app.get(['/manifest.webmanifest', '/manifest.json'], (req: Request, res: Respons
   res.sendFile(target);
 });
 
+const DEFAULT_GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
+const DEFAULT_GROQ_TEXT_MODEL = 'openai/gpt-oss-120b';
+const DEFAULT_GROQ_VISION_MODEL = 'qwen/qwen3.8-27b';
+const AI_REQUEST_TIMEOUT_MS = 25000;
+
+interface OpenAICompatConfig {
+  provider: 'groq' | 'openai-compat';
+  baseUrl: string;
+  apiKey: string;
+  textModel: string;
+  visionModel: string;
+  fallbackTextModels: string[];
+  fallbackVisionModels: string[];
+}
+
 function getGenAIClient(): GoogleGenAI | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'YOUR_GEMINI_API_KEY') {
@@ -162,39 +200,83 @@ function getGenAIClient(): GoogleGenAI | null {
   return new GoogleGenAI(useVertex ? { apiKey, vertexai: true } : { apiKey });
 }
 
-function getOpenAICompatConfig(): { baseUrl: string; apiKey: string } | null {
+function getOpenAICompatConfig(): OpenAICompatConfig | null {
+  const groqKey = process.env.GROQ_API_KEY?.trim();
+  if (groqKey) {
+    const baseUrl =
+      process.env.GROQ_BASE_URL?.trim().replace(/\/+$/, '') || DEFAULT_GROQ_BASE_URL;
+    const textModel =
+      process.env.GROQ_TEXT_MODEL?.trim() ||
+      process.env.GROQ_MODEL?.trim() ||
+      DEFAULT_GROQ_TEXT_MODEL;
+    const visionModel =
+      process.env.GROQ_VISION_MODEL?.trim() || DEFAULT_GROQ_VISION_MODEL;
+    return {
+      provider: 'groq',
+      baseUrl,
+      apiKey: groqKey,
+      textModel,
+      visionModel,
+      fallbackTextModels: Array.from(
+        new Set([textModel, DEFAULT_GROQ_TEXT_MODEL, 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'])
+      ),
+      fallbackVisionModels: Array.from(new Set([visionModel, DEFAULT_GROQ_VISION_MODEL]))
+    };
+  }
+
   const baseUrl = process.env.LLM_BASE_URL?.trim().replace(/\/+$/, '');
   const apiKey = process.env.LLM_API_KEY?.trim();
   if (!baseUrl || !apiKey) return null;
-  return { baseUrl, apiKey };
+
+  const explicitModel = process.env.LLM_MODEL?.trim() || '';
+  const explicitVision = process.env.LLM_VISION_MODEL?.trim() || explicitModel;
+  return {
+    provider: baseUrl.includes('groq.com') ? 'groq' : 'openai-compat',
+    baseUrl,
+    apiKey,
+    textModel: explicitModel || DEFAULT_GROQ_TEXT_MODEL,
+    visionModel: explicitVision || DEFAULT_GROQ_VISION_MODEL,
+    fallbackTextModels: explicitModel ? [explicitModel] : [],
+    fallbackVisionModels: explicitVision ? [explicitVision] : []
+  };
 }
 
-async function resolveOpenAIModel(baseUrl: string, apiKey: string): Promise<string> {
-  const explicit = process.env.LLM_MODEL?.trim();
-  if (explicit) return explicit;
-  if (cachedOpenAIModel) return cachedOpenAIModel;
+async function resolveOpenAICandidates(
+  config: OpenAICompatConfig,
+  isVision: boolean
+): Promise<string[]> {
+  if (isVision && config.fallbackVisionModels.length > 0) {
+    return config.fallbackVisionModels;
+  }
+  if (!isVision && config.fallbackTextModels.length > 0) {
+    return config.fallbackTextModels;
+  }
+  if (cachedOpenAIModel) return [cachedOpenAIModel];
 
   try {
-    const res = await fetch(`${baseUrl}/models`, {
-      headers: { Authorization: `Bearer ${apiKey}` }
+    const res = await fetch(`${config.baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${config.apiKey}` }
     });
     if (res.ok) {
       const data = (await res.json()) as { data?: Array<{ id?: string }> };
       const firstId = data?.data?.[0]?.id?.trim();
       if (firstId) {
         cachedOpenAIModel = firstId;
-        return firstId;
+        return [firstId];
       }
     }
   } catch {
     // Fall back to default model identifier if /models listing isn't supported
   }
-  return 'default';
+  return ['default'];
+}
+
+function stripThinkingTags(raw: string): string {
+  return raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 }
 
 function parseJsonResponse<T>(raw: string): T {
-  const cleaned = raw
-    .trim()
+  const cleaned = stripThinkingTags(raw)
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
@@ -206,7 +288,7 @@ function parseJsonResponse<T>(raw: string): T {
     if (firstBrace !== -1 && lastBrace > firstBrace) {
       return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1)) as T;
     }
-    throw new Error('AI returned invalid JSON.');
+    throw new HttpStatusError(502, 'AI returned an unreadable response format. Please retry.');
   }
 }
 
@@ -216,6 +298,7 @@ interface AICompletionInput {
   image?: { base64: string; mimeType: string };
   temperature?: number;
   jsonMode?: boolean;
+  maxTokens?: number;
 }
 
 class HttpStatusError extends Error {
@@ -226,38 +309,117 @@ class HttpStatusError extends Error {
   }
 }
 
-function normalizeGeminiError(err: unknown): HttpStatusError {
-  if (err instanceof HttpStatusError) {
-    return err;
+function extractReadableErrorText(rawMessage: string, status: number): string {
+  const trimmed = (rawMessage || '').trim();
+  if (!trimmed) {
+    return 'AI service failed to respond. Please retry.';
   }
-  let status = extractHttpStatus(err);
-  let message = err instanceof Error ? err.message : 'AI inference failed.';
 
-  if (message.trim().startsWith('{')) {
+  let extracted = trimmed;
+  if (trimmed.startsWith('{')) {
     try {
-      const parsed = JSON.parse(message) as {
-        error?: { code?: number; message?: string };
+      const parsed = JSON.parse(trimmed) as {
+        error?: { code?: number; message?: string } | string;
+        message?: string;
+      };
+      if (typeof parsed?.error === 'string') {
+        extracted = parsed.error;
+      } else if (typeof parsed?.error?.message === 'string') {
+        extracted = parsed.error.message;
+      } else if (typeof parsed?.message === 'string') {
+        extracted = parsed.message;
+      }
+    } catch {
+      // keep trimmed
+    }
+  }
+
+  if (status === 401) {
+    return 'AI API authentication failed on the server. Please verify the API key configuration.';
+  }
+  if (status === 403 || extracted.includes('PERMISSION_DENIED') || extracted.includes('has not been used in project')) {
+    return 'Configured AI service is unavailable or disabled on the server.';
+  }
+  if (status === 429 || /rate limit|too many requests|quota/i.test(extracted)) {
+    return 'AI service is momentarily busy (rate limit). Please wait a few seconds and tap Retry.';
+  }
+  if (status === 408 || status === 504 || /timed out|timeout|aborted/i.test(extracted)) {
+    return 'The AI request timed out. Please tap Retry.';
+  }
+  if (status === 413 || /payload too large|entity too large|request entity/i.test(extracted)) {
+    return 'The meal photo is too large. Please try a smaller photo.';
+  }
+  if (/fetch failed|ENOTFOUND|ECONNREFUSED|network/i.test(extracted)) {
+    return 'Unable to reach the AI provider. Please verify connectivity and tap Retry.';
+  }
+  if (/JSON at position|Expected ','|Unexpected token/i.test(extracted)) {
+    return 'AI returned an incomplete response format. Please tap Retry.';
+  }
+  if (extracted.includes('messages[0].content must be a string')) {
+    return 'Configured AI model does not support photo analysis.';
+  }
+
+  // Never leak giant URLs or raw Google/OpenAI internal payloads to frontend users
+  if (extracted.length > 220 || extracted.includes('http://') || extracted.includes('https://')) {
+    return 'AI service returned an unexpected error. Please tap Retry.';
+  }
+  return extracted;
+}
+
+function normalizeAIError(err: unknown): HttpStatusError {
+  if (err instanceof HttpStatusError) {
+    return new HttpStatusError(err.status, extractReadableErrorText(err.message, err.status));
+  }
+  if (err && typeof err === 'object' && (err as { name?: string }).name === 'AbortError') {
+    return new HttpStatusError(504, 'The AI request timed out. Please tap Retry.');
+  }
+
+  let status = extractHttpStatus(err);
+  let rawMessage = err instanceof Error ? err.message : 'AI inference failed.';
+  if (/fetch failed|ENOTFOUND|ECONNREFUSED/i.test(rawMessage) && status === 500) {
+    status = 502;
+  }
+
+  if (rawMessage.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(rawMessage) as {
+        error?: { code?: number; status?: number; message?: string };
       };
       if (typeof parsed?.error?.code === 'number' && status === 500) {
         status = parsed.error.code;
       }
       if (typeof parsed?.error?.message === 'string' && parsed.error.message.trim()) {
-        message = parsed.error.message.trim();
+        rawMessage = parsed.error.message.trim();
       }
     } catch {
       // Keep original message if not valid JSON
     }
   }
 
-  return new HttpStatusError(status, message);
+  return new HttpStatusError(status, extractReadableErrorText(rawMessage, status));
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = AI_REQUEST_TIMEOUT_MS
+): Promise<globalThis.Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function runAICompletion(input: AICompletionInput): Promise<string> {
-  const configuredModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash';
+  const isVision = Boolean(input.image);
   const openAIConfig = getOpenAICompatConfig();
+
   if (openAIConfig) {
     const { baseUrl, apiKey } = openAIConfig;
-    const model = await resolveOpenAIModel(baseUrl, apiKey);
+    const modelCandidates = await resolveOpenAICandidates(openAIConfig, isVision);
 
     const openAIMessages: Array<{ role: string; content: unknown }> = [];
     if (input.systemInstruction) {
@@ -282,17 +444,20 @@ async function runAICompletion(input: AICompletionInput): Promise<string> {
       }
     });
 
-    const executeChat = async (withResponseFormat: boolean) => {
+    const executeChat = async (model: string, withResponseFormat: boolean) => {
+      const requestedMax = input.maxTokens ?? (input.jsonMode ? 3200 : 2048);
+      const maxTokens = model.includes('qwen3.8') ? Math.min(requestedMax, 800) : requestedMax;
       const body: Record<string, unknown> = {
         model,
         messages: openAIMessages,
-        temperature: input.temperature ?? 0.7
+        temperature: input.temperature ?? 0.7,
+        max_completion_tokens: maxTokens
       };
       if (withResponseFormat) {
         body.response_format = { type: 'json_object' };
       }
 
-      return fetch(`${baseUrl}/chat/completions`, {
+      return fetchWithTimeout(`${baseUrl}/chat/completions`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -302,39 +467,110 @@ async function runAICompletion(input: AICompletionInput): Promise<string> {
       });
     };
 
-    let response = await executeChat(Boolean(input.jsonMode));
-    if (!response.ok && input.jsonMode && response.status === 400) {
-      response = await executeChat(false);
+    let lastError: HttpStatusError | null = null;
+    for (let i = 0; i < modelCandidates.length; i += 1) {
+      const model = modelCandidates[i];
+      try {
+        let response = await executeChat(model, Boolean(input.jsonMode));
+        if (!response.ok && input.jsonMode && response.status === 400) {
+          response = await executeChat(model, false);
+        }
+
+        let rawBody = await response.text();
+        let payload: {
+          error?: { message?: string; code?: string } | string;
+          choices?: Array<{ message?: { content?: string } }>;
+        } = {};
+        try {
+          payload = JSON.parse(rawBody);
+        } catch {
+          // handle non-JSON upstream failure cleanly below
+        }
+
+        // If Groq asks for a short rate-limit pause (<= 2.5s), honor it once cleanly before failing/falling back
+        if (response.status === 429) {
+          const rawErrMsg =
+            typeof payload?.error === 'string' ? payload.error : payload?.error?.message || '';
+          const waitMatch = rawErrMsg.match(/try again in (\d+(?:\.\d+)?)(ms|s)/i);
+          if (waitMatch) {
+            const val = Number(waitMatch[1]);
+            const waitMs = waitMatch[2].toLowerCase() === 's' ? val * 1000 : val;
+            if (Number.isFinite(waitMs) && waitMs > 0 && waitMs <= 2500) {
+              await new Promise((r) => setTimeout(r, Math.ceil(waitMs) + 120));
+              response = await executeChat(model, Boolean(input.jsonMode));
+              rawBody = await response.text();
+              try {
+                payload = JSON.parse(rawBody);
+              } catch {
+                payload = {};
+              }
+            }
+          }
+        }
+
+        if (!response.ok) {
+          const upstreamErr =
+            typeof payload?.error === 'string'
+              ? payload.error
+              : payload?.error?.message || `AI provider error (${response.status})`;
+          console.error(
+            `[NutriPulse API] ${openAIConfig.provider} model=${model} status=${response.status}: ${upstreamErr}`
+          );
+          const candidateErr = new HttpStatusError(
+            response.status,
+            extractReadableErrorText(upstreamErr, response.status)
+          );
+          lastError = candidateErr;
+          const isRetryable =
+            response.status === 404 || response.status === 429 || response.status >= 500;
+          if (!isRetryable || i === modelCandidates.length - 1) {
+            throw candidateErr;
+          }
+          continue;
+        }
+
+        const rawContent = payload?.choices?.[0]?.message?.content || '';
+        const text = stripThinkingTags(rawContent);
+        if (!text) {
+          console.error(`[NutriPulse API] ${openAIConfig.provider} model=${model} returned empty content`);
+          const emptyErr = new HttpStatusError(502, 'AI returned an empty response. Please retry.');
+          lastError = emptyErr;
+          if (i === modelCandidates.length - 1) {
+            throw emptyErr;
+          }
+          continue;
+        }
+        if (input.jsonMode) {
+          // Validate JSON cleanly before accepting; retry fallback model if truncated or malformed
+          parseJsonResponse(text);
+        }
+        return text;
+      } catch (err) {
+        const normalized = normalizeAIError(err);
+        lastError = normalized;
+        const isRetryable =
+          normalized.status === 404 ||
+          normalized.status === 408 ||
+          normalized.status === 429 ||
+          normalized.status >= 500;
+        if (!isRetryable || i === modelCandidates.length - 1) {
+          throw normalized;
+        }
+      }
     }
 
-    const payload = (await response.json().catch(() => ({}))) as {
-      error?: { message?: string } | string;
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-
-    if (!response.ok) {
-      const errMsg =
-        typeof payload?.error === 'string'
-          ? payload.error
-          : payload?.error?.message || `LLM provider failed (${response.status})`;
-      throw new HttpStatusError(response.status, errMsg);
-    }
-
-    const text = payload?.choices?.[0]?.message?.content?.trim();
-    if (!text) {
-      throw new HttpStatusError(500, 'AI provider returned an empty response.');
-    }
-    return text;
+    throw lastError ?? new HttpStatusError(500, 'AI inference failed.');
   }
 
   const ai = getGenAIClient();
   if (!ai) {
     throw new HttpStatusError(
       503,
-      'No AI provider configured. Set LLM_BASE_URL + LLM_API_KEY or GEMINI_API_KEY in .env.'
+      'No AI provider configured on server. Set GROQ_API_KEY in environment.'
     );
   }
 
+  const configuredModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash';
   const contents = input.messages.map((m, idx) => {
     const isLastUser = idx === input.messages.length - 1 && m.role === 'user';
     const parts: Array<Record<string, unknown>> = [];
@@ -372,7 +608,9 @@ async function runAICompletion(input: AICompletionInput): Promise<string> {
       }
       return text;
     } catch (err) {
-      const normalized = normalizeGeminiError(err);
+      const rawErrMsg = err instanceof Error ? err.message : String(err);
+      console.error(`[NutriPulse API] gemini model=${model} failed: ${rawErrMsg}`);
+      const normalized = normalizeAIError(err);
       lastError = normalized;
       const isRetryable =
         normalized.status === 404 || normalized.status === 429 || normalized.status >= 500;
@@ -424,6 +662,49 @@ function buildCoachSystemInstruction(profile: Record<string, unknown> = {}): str
   ].join('\n');
 }
 
+app.get('/api/health', (_req: Request, res: Response) => {
+  const openAI = getOpenAICompatConfig();
+  const hasGemini = Boolean(getGenAIClient());
+  res.json({
+    ok: Boolean(openAI || hasGemini),
+    provider: openAI ? openAI.provider : hasGemini ? 'gemini' : 'none',
+    textModel: openAI ? openAI.textModel : hasGemini ? 'gemini-3.5-flash' : null,
+    visionModel: openAI ? openAI.visionModel : hasGemini ? 'gemini-3.5-flash' : null
+  });
+});
+
+function toNonNegativeNumber(value: unknown, fallback = 0): number {
+  const num = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(num) || num < 0) return fallback;
+  return num;
+}
+
+interface RawScanItem {
+  name?: unknown;
+  quantity?: unknown;
+  unit?: unknown;
+  portion?: unknown;
+  cookingMethod?: unknown;
+  calories?: unknown;
+  protein?: unknown;
+  carbs?: unknown;
+  fat?: unknown;
+  fiber?: unknown;
+}
+
+interface RawScanPayload {
+  mealName?: unknown;
+  items?: unknown;
+  totalCalories?: unknown;
+  totalProtein?: unknown;
+  totalCarbs?: unknown;
+  totalFat?: unknown;
+  totalFiber?: unknown;
+  healthScore?: unknown;
+  tags?: unknown;
+  nutritionInsights?: unknown;
+}
+
 app.post('/api/chat', async (req: Request, res: Response) => {
   try {
     const { messages = [], profile = {}, conversationId = 'default' } = req.body || {};
@@ -437,14 +718,15 @@ app.post('/api/chat', async (req: Request, res: Response) => {
       }));
 
     if (validMessages.length === 0) {
-      res.status(400).json({ error: 'No valid messages provided.' });
+      res.status(400).json({ error: 'Please enter a message first.' });
       return;
     }
 
     const reply = await runAICompletion({
       systemInstruction: buildCoachSystemInstruction(profile),
       messages: validMessages,
-      temperature: 0.7
+      temperature: 0.65,
+      maxTokens: 2048
     });
 
     res.json({
@@ -453,30 +735,68 @@ app.post('/api/chat', async (req: Request, res: Response) => {
       timestamp: new Date().toISOString()
     });
   } catch (err) {
-    const status = extractHttpStatus(err);
-    const message = err instanceof Error ? err.message : 'AI chat inference failed.';
-    res.status(status).json({ error: message });
+    const normalized = normalizeAIError(err);
+    console.error(`[NutriPulse API] /api/chat error (${normalized.status}): ${normalized.message}`);
+    res.status(normalized.status).json({ error: normalized.message });
   }
 });
 
 app.post('/api/analyze-meal', async (req: Request, res: Response) => {
   try {
-    const { imageBase64, mimeType = 'image/jpeg', notes = '' } = req.body || {};
+    const {
+      imageBase64,
+      mimeType = 'image/jpeg',
+      notes = '',
+      mealType = 'meal'
+    } = req.body || {};
+
     if (!imageBase64 || typeof imageBase64 !== 'string') {
-      res.status(400).json({ error: 'imageBase64 is required.' });
+      res.status(400).json({ error: 'Please select or capture a meal photo first.' });
       return;
     }
 
-    const cleanBase64 = imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64;
+    const cleanBase64 = (imageBase64.includes(',') ? imageBase64.split(',')[1] : imageBase64).trim();
+    if (!cleanBase64 || cleanBase64.length < 32) {
+      res.status(400).json({ error: 'Selected photo appears invalid or empty.' });
+      return;
+    }
 
-    const prompt = `Analyze this meal photo as a clinical nutritionist. ${notes ? `User notes: "${notes}".` : ''}
+    if (cleanBase64.length > 4_800_000) {
+      res.status(413).json({
+        error: 'Meal photo is too large for analysis. Please crop or retake a smaller photo.'
+      });
+      return;
+    }
+
+    const safeMimeType = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'].includes(
+      String(mimeType).toLowerCase()
+    )
+      ? String(mimeType).toLowerCase() === 'image/jpg'
+        ? 'image/jpeg'
+        : String(mimeType).toLowerCase()
+      : 'image/jpeg';
+
+    const cleanNotes = typeof notes === 'string' ? notes.trim() : '';
+    const cleanMealType = typeof mealType === 'string' ? mealType.trim() : 'meal';
+
+    const prompt = `Analyze this ${cleanMealType} meal photo as a clinical nutritionist using USDA FoodData Central and ICMR-NIN reference nutrition values.
+${cleanNotes ? `USER NOTES (HIGH PRIORITY — account accurately for stated item counts, weights, ingredients, and cooking oils/methods): "${cleanNotes}".` : 'No additional notes provided; infer visible portions and preparation carefully.'}
+
+STRICT CALCULATION RULES:
+1. Identify each distinct food item, its exact quantity/count (e.g., if 3 eggs, quantity = 3, unit = "large eggs", calories/protein/fat calculated for ALL 3 eggs combined, e.g., ~215-240 kcal boiled or ~270-310 kcal scrambled/fried in oil/butter depending on visible preparation).
+2. Account for visible preparation method (boiled, steamed, pan-fried, deep-fried, curried, grilled, raw) and cooking fats/sauces when estimating calories and macros.
+3. Every numeric field MUST be a realistic non-negative number, and totalCalories / totalProtein / totalCarbs / totalFat / totalFiber MUST equal the sum of the items array.
+
 Return ONLY valid JSON matching this exact schema:
 {
   "mealName": "string",
   "items": [
     {
-      "name": "string",
-      "portion": "string (e.g. 150g / 1 cup)",
+      "name": "string (concise dish/ingredient name)",
+      "quantity": number,
+      "unit": "string (e.g. eggs, g, ml, cup, pieces, slice)",
+      "portion": "string (e.g. 3 large boiled eggs ~150g)",
+      "cookingMethod": "string (e.g. boiled, grilled, pan-fried, steamed)",
       "calories": number,
       "protein": number,
       "carbs": number,
@@ -491,22 +811,110 @@ Return ONLY valid JSON matching this exact schema:
   "totalFiber": number,
   "healthScore": number (1-100),
   "tags": ["string"],
-  "nutritionInsights": "string (concise actionable insight)"
+  "nutritionInsights": "string (1 concise sentence, under 25 words)"
 }`;
 
     const raw = await runAICompletion({
       messages: [{ role: 'user', content: prompt }],
-      image: { base64: cleanBase64, mimeType },
-      temperature: 0.3,
-      jsonMode: true
+      image: { base64: cleanBase64, mimeType: safeMimeType },
+      temperature: 0.2,
+      jsonMode: true,
+      maxTokens: 500
     });
 
-    const parsed = parseJsonResponse(raw);
-    res.json(parsed);
+    const parsed = parseJsonResponse<RawScanPayload>(raw);
+    const rawItems = Array.isArray(parsed.items) ? (parsed.items as RawScanItem[]) : [];
+
+    const normalizedItems = rawItems
+      .map((item) => {
+        const name = typeof item?.name === 'string' && item.name.trim() ? item.name.trim() : 'Detected item';
+        const quantity = Math.max(0.1, Number(toNonNegativeNumber(item?.quantity, 1).toFixed(2)));
+        const unit = typeof item?.unit === 'string' && item.unit.trim() ? item.unit.trim() : 'serving';
+        const cookingMethod =
+          typeof item?.cookingMethod === 'string' && item.cookingMethod.trim()
+            ? item.cookingMethod.trim()
+            : '';
+        const portion =
+          typeof item?.portion === 'string' && item.portion.trim()
+            ? item.portion.trim()
+            : `${quantity} ${unit}`;
+
+        return {
+          name,
+          quantity,
+          unit,
+          portion,
+          ...(cookingMethod ? { cookingMethod } : {}),
+          calories: Math.round(toNonNegativeNumber(item?.calories, 0)),
+          protein: Number(toNonNegativeNumber(item?.protein, 0).toFixed(1)),
+          carbs: Number(toNonNegativeNumber(item?.carbs, 0).toFixed(1)),
+          fat: Number(toNonNegativeNumber(item?.fat, 0).toFixed(1)),
+          fiber: Number(toNonNegativeNumber(item?.fiber, 0).toFixed(1))
+        };
+      })
+      .filter((item) => item.name.length > 0);
+
+    if (normalizedItems.length === 0) {
+      throw new HttpStatusError(
+        422,
+        'Could not identify clear food items in this photo. Please add brief Meal Notes or upload a clearer photo.'
+      );
+    }
+
+    const totalCalories = Math.round(
+      normalizedItems.reduce((sum, i) => sum + i.calories, 0) ||
+        toNonNegativeNumber(parsed.totalCalories, 0)
+    );
+    const totalProtein = Number(
+      (
+        normalizedItems.reduce((sum, i) => sum + i.protein, 0) ||
+        toNonNegativeNumber(parsed.totalProtein, 0)
+      ).toFixed(1)
+    );
+    const totalCarbs = Number(
+      (
+        normalizedItems.reduce((sum, i) => sum + i.carbs, 0) ||
+        toNonNegativeNumber(parsed.totalCarbs, 0)
+      ).toFixed(1)
+    );
+    const totalFat = Number(
+      (
+        normalizedItems.reduce((sum, i) => sum + i.fat, 0) ||
+        toNonNegativeNumber(parsed.totalFat, 0)
+      ).toFixed(1)
+    );
+    const totalFiber = Number(
+      (
+        normalizedItems.reduce((sum, i) => sum + i.fiber, 0) ||
+        toNonNegativeNumber(parsed.totalFiber, 0)
+      ).toFixed(1)
+    );
+
+    const healthScore = Math.min(100, Math.max(1, Math.round(toNonNegativeNumber(parsed.healthScore, 70))));
+    const tags = Array.isArray(parsed.tags)
+      ? parsed.tags.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).slice(0, 6)
+      : [];
+
+    res.json({
+      mealName:
+        typeof parsed.mealName === 'string' && parsed.mealName.trim()
+          ? parsed.mealName.trim()
+          : 'Analyzed Meal',
+      items: normalizedItems,
+      totalCalories,
+      totalProtein,
+      totalCarbs,
+      totalFat,
+      totalFiber,
+      healthScore,
+      tags,
+      nutritionInsights:
+        typeof parsed.nutritionInsights === 'string' ? parsed.nutritionInsights.trim() : ''
+    });
   } catch (err) {
-    const status = extractHttpStatus(err);
-    const message = err instanceof Error ? err.message : 'Meal photo analysis failed.';
-    res.status(status).json({ error: message });
+    const normalized = normalizeAIError(err);
+    console.error(`[NutriPulse API] /api/analyze-meal error (${normalized.status}): ${normalized.message}`);
+    res.status(normalized.status).json({ error: normalized.message });
   }
 });
 
@@ -525,6 +933,7 @@ app.post('/api/generate-meal-plan', async (req: Request, res: Response) => {
 - Max cooking time per meal: ${profile.cookingTimeMinutes || 30} minutes
 - Meals per day: ${profile.mealsPerDay || 4}
 - Daily targets: ${profile.targetCalories || 2200} kcal, ${profile.proteinGrams || 160}g protein, ${profile.carbsGrams || 220}g carbs, ${profile.fatGrams || 65}g fat, ${profile.fiberGrams || 30}g fiber
+- Keep descriptions concise (under 10 words), max 4 ingredients per meal, 3 batchPrepTips, and 3 items per grocery category so JSON stays compact.
 
 Return ONLY valid JSON matching:
 {
@@ -569,16 +978,17 @@ Return ONLY valid JSON matching:
 
     const raw = await runAICompletion({
       messages: [{ role: 'user', content: prompt }],
-      temperature: 0.6,
-      jsonMode: true
+      temperature: 0.5,
+      jsonMode: true,
+      maxTokens: 8192
     });
 
     const parsed = parseJsonResponse(raw);
     res.json(parsed);
   } catch (err) {
-    const status = extractHttpStatus(err);
-    const message = err instanceof Error ? err.message : 'Meal plan generation failed.';
-    res.status(status).json({ error: message });
+    const normalized = normalizeAIError(err);
+    console.error(`[NutriPulse API] /api/generate-meal-plan error (${normalized.status}): ${normalized.message}`);
+    res.status(normalized.status).json({ error: normalized.message });
   }
 });
 
@@ -622,15 +1032,16 @@ Return ONLY valid JSON matching:
     const raw = await runAICompletion({
       messages: [{ role: 'user', content: prompt }],
       temperature: 0.5,
-      jsonMode: true
+      jsonMode: true,
+      maxTokens: 5000
     });
 
     const parsed = parseJsonResponse(raw);
     res.json(parsed);
   } catch (err) {
-    const status = extractHttpStatus(err);
-    const message = err instanceof Error ? err.message : 'Workout plan generation failed.';
-    res.status(status).json({ error: message });
+    const normalized = normalizeAIError(err);
+    console.error(`[NutriPulse API] /api/generate-workout-plan error (${normalized.status}): ${normalized.message}`);
+    res.status(normalized.status).json({ error: normalized.message });
   }
 });
 

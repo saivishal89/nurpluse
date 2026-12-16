@@ -34,7 +34,7 @@ export function ProfileModal({
   const [allergyInput, setAllergyInput] = useState(profile.allergiesList.join(', '));
 
   const updateField = <K extends keyof UserProfile>(key: K, value: UserProfile[K]) => {
-    const resetsCalories =
+    const resetsTargets =
       key === 'age' ||
       key === 'gender' ||
       key === 'heightCm' ||
@@ -45,7 +45,7 @@ export function ProfileModal({
       recomputeProfileTargets({
         ...prev,
         [key]: value,
-        ...(resetsCalories ? { customCalories: null } : {})
+        ...(resetsTargets ? { customCalories: null, dailyBurnTarget: undefined } : {})
       })
     );
   };
@@ -60,7 +60,8 @@ export function ProfileModal({
       recomputeProfileTargets({
         ...draft,
         allergies: allergiesList.join(', '),
-        allergiesList
+        allergiesList,
+        profileConfigured: true
       })
     );
     onClose();

@@ -39,6 +39,7 @@ export function createFreshProfile(name = 'User'): UserProfile {
     fatGrams: 68,
     fiberGrams: 34,
     waterTargetMl: 2750,
+    profileConfigured: false,
     bmi: 23.7,
     bmiCategory: 'Normal'
   });

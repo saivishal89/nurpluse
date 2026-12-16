@@ -25,7 +25,8 @@ import {
   DEFAULT_WEIGHT_LOGS,
   DEFAULT_WORKOUT_PLAN
 } from './data/mockData';
-import { calculateBMI } from './utils/calculator';
+import { calculateBMI, sanitizeAndRecomputeProfile } from './utils/calculator';
+import { getLocalDateKey } from './utils/date';
 import {
   loadNotifications,
   loadNotificationSettings,
@@ -78,6 +79,20 @@ function readStorage<T>(key: string, fallback: T): T {
   }
 }
 
+function writeStorageSafe<T>(key: string, value: T, sanitizeOnQuota?: (val: T) => T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    if (sanitizeOnQuota) {
+      try {
+        localStorage.setItem(key, JSON.stringify(sanitizeOnQuota(value)));
+      } catch {
+        // Storage unavailable or full even after pruning thumbnails
+      }
+    }
+  }
+}
+
 interface AuthenticatedAppProps {
   userScope: string;
   authUser: AuthUser | null;
@@ -91,15 +106,17 @@ function AuthenticatedApp({
   onOpenLogin,
   onSignOut
 }: AuthenticatedAppProps) {
-  const todayIso = new Date().toISOString().split('T')[0];
+  const todayIso = getLocalDateKey();
   const keys = getStorageKeys(userScope);
   const isBrandNewUser = !localStorage.getItem(keys.profile);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [profile, setProfile] = useState<UserProfile>(() =>
-    readStorage(
-      keys.profile,
-      createFreshProfile(authUser?.displayName || authUser?.email?.split('@')[0] || 'User')
+    sanitizeAndRecomputeProfile(
+      readStorage(
+        keys.profile,
+        createFreshProfile(authUser?.displayName || authUser?.email?.split('@')[0] || 'User')
+      )
     )
   );
   const [foodLogs, setFoodLogs] = useState<FoodLogEntry[]>(() =>
@@ -138,33 +155,41 @@ function AuthenticatedApp({
   const [notifications, setNotifications] = useState<AppNotification[]>(() => loadNotifications());
   const [activeToast, setActiveToast] = useState<AppNotification | null>(null);
 
-  const [showProfileModal, setShowProfileModal] = useState(isBrandNewUser);
+  const [showProfileModal, setShowProfileModal] = useState(
+    isBrandNewUser || !profile.profileConfigured
+  );
   const [showManualFoodModal, setShowManualFoodModal] = useState(false);
   const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [showInstallModal, setShowInstallModal] = useState(false);
 
   const { canNativeInstall, isInstalled, promptInstall } = usePWAInstall();
 
-  // Persist user-scoped state to localStorage
-  useEffect(() => localStorage.setItem(keys.profile, JSON.stringify(profile)), [keys.profile, profile]);
-  useEffect(() => localStorage.setItem(keys.foodLogs, JSON.stringify(foodLogs)), [keys.foodLogs, foodLogs]);
-  useEffect(() => localStorage.setItem(keys.waterLog, JSON.stringify(waterLog)), [keys.waterLog, waterLog]);
+  // Persist user-scoped state safely to localStorage
+  useEffect(() => writeStorageSafe(keys.profile, profile), [keys.profile, profile]);
   useEffect(
-    () => localStorage.setItem(keys.waterReminders, JSON.stringify(waterReminders)),
+    () =>
+      writeStorageSafe(keys.foodLogs, foodLogs, (logs) =>
+        logs.map((entry, idx) => (idx < 10 ? entry : { ...entry, photoUrl: undefined }))
+      ),
+    [keys.foodLogs, foodLogs]
+  );
+  useEffect(() => writeStorageSafe(keys.waterLog, waterLog), [keys.waterLog, waterLog]);
+  useEffect(
+    () => writeStorageSafe(keys.waterReminders, waterReminders),
     [keys.waterReminders, waterReminders]
   );
-  useEffect(() => localStorage.setItem(keys.mealPlan, JSON.stringify(mealPlan)), [keys.mealPlan, mealPlan]);
+  useEffect(() => writeStorageSafe(keys.mealPlan, mealPlan), [keys.mealPlan, mealPlan]);
   useEffect(
-    () => localStorage.setItem(keys.workoutPlan, JSON.stringify(workoutPlan)),
+    () => writeStorageSafe(keys.workoutPlan, workoutPlan),
     [keys.workoutPlan, workoutPlan]
   );
   useEffect(
-    () => localStorage.setItem(keys.weightLogs, JSON.stringify(weightLogs)),
+    () => writeStorageSafe(keys.weightLogs, weightLogs),
     [keys.weightLogs, weightLogs]
   );
-  useEffect(() => localStorage.setItem(keys.streaks, JSON.stringify(streaks)), [keys.streaks, streaks]);
+  useEffect(() => writeStorageSafe(keys.streaks, streaks), [keys.streaks, streaks]);
   useEffect(
-    () => localStorage.setItem(keys.milestones, JSON.stringify(milestones)),
+    () => writeStorageSafe(keys.milestones, milestones),
     [keys.milestones, milestones]
   );
   useEffect(() => saveNotificationSettings(notificationSettings), [notificationSettings]);
@@ -232,7 +257,7 @@ function AuthenticatedApp({
   const handleAddFoodLog = (entry: Omit<FoodLogEntry, 'id' | 'timestamp'>) => {
     const newEntry: FoodLogEntry = {
       ...entry,
-      id: `food-${Date.now()}`,
+      id: `food-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       timestamp: new Date().toISOString()
     };
     setFoodLogs((prev) => [newEntry, ...prev]);
@@ -241,6 +266,10 @@ function AuthenticatedApp({
     if (entry.source === 'ai_scan') {
       setActiveTab('dashboard');
     }
+  };
+
+  const handleSaveProfile = (updated: UserProfile) => {
+    setProfile(sanitizeAndRecomputeProfile({ ...updated, profileConfigured: true }));
   };
 
   const handleLogPlannedMeal = (meal: PlannedMeal) => {
@@ -309,6 +338,7 @@ function AuthenticatedApp({
   };
 
   const unreadCount = notifications.filter((n) => !n.read).length;
+  const todayFoodLogs = foodLogs.filter((entry) => getLocalDateKey(entry.timestamp) === todayIso);
 
   return (
     <div className="min-h-screen bg-mesh text-slate-800 pb-28 md:pb-12">
@@ -334,15 +364,16 @@ function AuthenticatedApp({
         {activeTab === 'dashboard' && (
           <Dashboard
             profile={profile}
-            foodLogs={foodLogs}
+            foodLogs={todayFoodLogs}
             waterLog={waterLog}
             weightLogs={weightLogs}
             onNavigate={setActiveTab}
             onOpenManualFood={() => setShowManualFoodModal(true)}
+            onOpenProfile={() => setShowProfileModal(true)}
             onDeleteFoodLog={handleDeleteFoodLog}
             onAddWater={handleAddWater}
             onAddWeightLog={handleAddWeightLog}
-            onSaveProfile={setProfile}
+            onSaveProfile={handleSaveProfile}
           />
         )}
 
@@ -460,7 +491,7 @@ function AuthenticatedApp({
         <ProfileModal
           profile={profile}
           authUser={authUser}
-          onSave={setProfile}
+          onSave={handleSaveProfile}
           onOpenLogin={onOpenLogin}
           onSignOut={onSignOut}
           onClose={() => setShowProfileModal(false)}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, CheckSquare, Loader2, RefreshCw, ShoppingCart, Sparkles, Square, Timer } from 'lucide-react';
 import { PlannedMeal, UserProfile, WeeklyMealPlan } from '../types';
-import { apiUrl } from '../utils/api';
+import { fetchApiJson, sanitizeErrorMessage } from '../utils/api';
 
 interface MealPrepPlannerProps {
   profile: UserProfile;
@@ -37,20 +37,28 @@ export function MealPrepPlanner({
   const activeDay = mealPlan.days[selectedDayIndex] || mealPlan.days[0];
 
   const regeneratePlan = async () => {
+    if (loading) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(apiUrl('/api/generate-meal-plan'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `Failed (${res.status})`);
+      const data = await fetchApiJson<WeeklyMealPlan>(
+        '/api/generate-meal-plan',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profile })
+        },
+        40_000
+      );
       onUpdateMealPlan(data);
       setSelectedDayIndex(0);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not generate meal plan.');
+      setError(
+        sanitizeErrorMessage(
+          err instanceof Error ? err.message : '',
+          'Could not generate meal plan. Please tap Retry.'
+        )
+      );
     } finally {
       setLoading(false);
     }

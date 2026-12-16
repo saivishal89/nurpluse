@@ -45,6 +45,17 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
   const totalDailyBurn = sedentaryBurn + Math.max(0, burnCalories);
   const tdeeFromActivity = calculateTDEE(bmr, profile.activityLevel);
 
+  const updateBodyMetric = (nextHeight: number, nextWeight: number) => {
+    setHeightCm(nextHeight);
+    setWeightKg(nextWeight);
+    const nextBmr = calculateBMR(nextWeight, nextHeight, profile.age, profile.gender);
+    const nextTdee = calculateTDEE(nextBmr, profile.activityLevel);
+    const nextRecommendedEat = calculateTargetCalories(nextTdee, goal, profile.gender);
+    const nextBurn = Math.max(0, nextTdee - Math.round(nextBmr * 1.2));
+    setBurnCalories(nextBurn);
+    setEatCalories(nextRecommendedEat);
+  };
+
   const { bmi, category, healthyRangeKg } = calculateBMI(weightKg, heightCm);
   const { bmi: targetBmi } = calculateBMI(targetWeightKg, heightCm);
   const macros = calculateMacros(eatCalories, diet, goal);
@@ -70,6 +81,8 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
     setEatCalories(recommendedEat);
   };
 
+  const isShredSurplusWarning = goal === 'shred' && eatCalories >= totalDailyBurn;
+
   const handleSave = () => {
     const updated = recomputeProfileTargets({
       ...profile,
@@ -79,7 +92,8 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
       goal,
       dietaryPreference: diet,
       customCalories: eatCalories,
-      dailyBurnTarget: burnCalories
+      dailyBurnTarget: burnCalories,
+      profileConfigured: true
     });
     onSaveProfile(updated);
     setSavedNotice(true);
@@ -95,7 +109,8 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
       goal,
       dietaryPreference: diet,
       customCalories: null,
-      dailyBurnTarget: undefined
+      dailyBurnTarget: undefined,
+      profileConfigured: true
     });
     onSaveProfile(resetProfile);
     setSavedNotice(true);
@@ -200,7 +215,7 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
                 max={240}
                 value={heightCm}
                 fallback={170}
-                onValueChange={setHeightCm}
+                onValueChange={(next) => updateBodyMetric(next, weightKg)}
                 className="w-full px-2.5 py-2 rounded-xl neu-input text-xs font-mono-num font-semibold text-slate-900 text-center"
               />
             </div>
@@ -212,7 +227,7 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
                 max={250}
                 value={weightKg}
                 fallback={70}
-                onValueChange={setWeightKg}
+                onValueChange={(next) => updateBodyMetric(heightCm, next)}
                 className="w-full px-2.5 py-2 rounded-xl neu-input text-xs font-mono-num font-semibold text-slate-900 text-center"
               />
             </div>
@@ -290,15 +305,33 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
       {/* Bottom Row: Calories to Eat vs Calories to Burn Sliders */}
       <div className="grid lg:grid-cols-3 gap-5">
         {/* Calories to Eat */}
-        <div className="inset-surface rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
+        <div className="inset-surface rounded-2xl p-5 space-y-3 touch-pan-y">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <Utensils className="w-4 h-4 text-blue-600" />
               Calories to Eat
             </span>
-            <span className="text-base font-bold font-mono-num text-blue-600">
-              {eatCalories} kcal
-            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setEatCalories((c) => Math.max(1200, c - 50))}
+                className="w-7 h-7 rounded-full neu-btn-soft text-xs font-bold text-slate-700"
+                aria-label="Decrease target calories"
+              >
+                -
+              </button>
+              <span className="text-sm sm:text-base font-bold font-mono-num text-blue-600 min-w-[78px] text-center">
+                {eatCalories} kcal
+              </span>
+              <button
+                type="button"
+                onClick={() => setEatCalories((c) => Math.min(4000, c + 50))}
+                className="w-7 h-7 rounded-full neu-btn-soft text-xs font-bold text-slate-700"
+                aria-label="Increase target calories"
+              >
+                +
+              </button>
+            </div>
           </div>
           <input
             type="range"
@@ -307,8 +340,20 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
             step={50}
             value={eatCalories}
             onChange={(e) => setEatCalories(Number(e.target.value))}
-            className="w-full accent-blue-600"
+            className="w-full accent-blue-600 touch-pan-y"
           />
+          {isShredSurplusWarning && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-1.5 text-[11px] text-amber-800 flex items-center justify-between gap-2">
+              <span>Target is at/above daily burn for Fat Loss.</span>
+              <button
+                type="button"
+                onClick={() => applyPreset('shred')}
+                className="font-semibold text-blue-600 underline shrink-0"
+              >
+                Auto Fat Loss
+              </button>
+            </div>
+          )}
           <div className="grid grid-cols-4 gap-1.5 text-center pt-1">
             <div className="rounded-xl bg-white/75 py-1.5">
               <div className="text-xs font-mono-num font-bold text-blue-600">{macros.proteinGrams}g</div>
@@ -330,15 +375,33 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
         </div>
 
         {/* Calories to Burn */}
-        <div className="inset-surface rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
+        <div className="inset-surface rounded-2xl p-5 space-y-3 touch-pan-y">
+          <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
               <Flame className="w-4 h-4 text-cyan-600" />
-              Calories to Burn (Workout)
+              Calories to Burn
             </span>
-            <span className="text-base font-bold font-mono-num text-cyan-600">
-              {burnCalories} kcal
-            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setBurnCalories((b) => Math.max(0, b - 25))}
+                className="w-7 h-7 rounded-full neu-btn-soft text-xs font-bold text-slate-700"
+                aria-label="Decrease burn calories"
+              >
+                -
+              </button>
+              <span className="text-sm sm:text-base font-bold font-mono-num text-cyan-600 min-w-[70px] text-center">
+                {burnCalories} kcal
+              </span>
+              <button
+                type="button"
+                onClick={() => setBurnCalories((b) => Math.min(1000, b + 25))}
+                className="w-7 h-7 rounded-full neu-btn-soft text-xs font-bold text-slate-700"
+                aria-label="Increase burn calories"
+              >
+                +
+              </button>
+            </div>
           </div>
           <input
             type="range"
@@ -347,7 +410,7 @@ export function BmiCaloriePlanner({ profile, onSaveProfile }: BmiCaloriePlannerP
             step={25}
             value={burnCalories}
             onChange={(e) => setBurnCalories(Number(e.target.value))}
-            className="w-full accent-cyan-500"
+            className="w-full accent-cyan-500 touch-pan-y"
           />
           <div className="text-[11px] text-slate-500 space-y-1 pt-1">
             <div>

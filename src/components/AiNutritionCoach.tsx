@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Bot, History, Plus, RefreshCw, Send, Sparkles, X } from 'lucide-react';
 import { ChatMessage, ChatSession, UserProfile } from '../types';
-import { apiUrl } from '../utils/api';
+import { fetchApiJson, sanitizeErrorMessage } from '../utils/api';
 
 interface AiNutritionCoachProps {
   profile: UserProfile;
@@ -34,7 +34,18 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
       const raw = localStorage.getItem(storageKey);
       if (raw) {
         const parsed = JSON.parse(raw) as ChatSession[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((session) => ({
+            ...session,
+            messages: Array.isArray(session.messages)
+              ? session.messages.map((m) =>
+                  m.status === 'error'
+                    ? { ...m, content: sanitizeErrorMessage(m.content) }
+                    : m
+                )
+              : []
+          }));
+        }
       }
     } catch {
       // fallback
@@ -46,12 +57,17 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
   const [input, setInput] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const sendingRef = useRef(false);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const activeSession = sessions.find((s) => s.id === activeSessionId) || sessions[0];
 
   useEffect(() => {
-    localStorage.setItem(storageKey, JSON.stringify(sessions.slice(0, 20)));
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(sessions.slice(0, 20)));
+    } catch {
+      // Ignore storage quota overflow in chat logs
+    }
   }, [sessions, storageKey]);
 
   useEffect(() => {
@@ -60,11 +76,12 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
 
   const sendMessage = async (text: string, retryMessageId?: string) => {
     const trimmed = text.trim();
-    if (!trimmed || isSending || !activeSession) return;
+    if (!trimmed || sendingRef.current || isSending || !activeSession) return;
 
+    const sessionId = activeSession.id;
     const now = new Date().toISOString();
     const userMsg: ChatMessage = {
-      id: `user-${Date.now()}`,
+      id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       role: 'user',
       content: trimmed,
       timestamp: now,
@@ -80,60 +97,73 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
 
     setSessions((prev) =>
       prev.map((s) =>
-        s.id === activeSession.id
+        s.id === sessionId
           ? { ...s, title: updatedTitle, updatedAt: now, messages: baseMessages }
           : s
       )
     );
 
     if (!retryMessageId) setInput('');
+    sendingRef.current = true;
     setIsSending(true);
 
     try {
-      const res = await fetch(apiUrl('/api/chat'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          messages: baseMessages.map((m) => ({ role: m.role, content: m.content })),
-          profile,
-          conversationId: activeSession.id
-        })
-      });
+      const apiMessages = baseMessages
+        .filter((m) => m.status !== 'error')
+        .map((m) => ({ role: m.role, content: m.content }));
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || `Server error (${res.status})`);
+      const data = await fetchApiJson<{ reply: string; timestamp?: string }>(
+        '/api/chat',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: apiMessages,
+            profile,
+            conversationId: sessionId
+          })
+        },
+        30_000
+      );
+
+      if (!data.reply || !data.reply.trim()) {
+        throw new Error('AI Coach returned an empty reply. Please tap Retry.');
       }
 
       const assistantMsg: ChatMessage = {
-        id: `asst-${Date.now()}`,
+        id: `asst-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         role: 'assistant',
-        content: data.reply,
+        content: data.reply.trim(),
         timestamp: data.timestamp || new Date().toISOString(),
         status: 'success'
       };
 
       setSessions((prev) =>
         prev.map((s) =>
-          s.id === activeSession.id
+          s.id === sessionId
             ? { ...s, updatedAt: assistantMsg.timestamp, messages: [...baseMessages, assistantMsg] }
             : s
         )
       );
     } catch (err) {
+      const cleanMessage = sanitizeErrorMessage(
+        err instanceof Error ? err.message : '',
+        'Unable to reach AI Coach right now. Please tap Retry.'
+      );
       const errMsg: ChatMessage = {
-        id: `err-${Date.now()}`,
+        id: `err-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         role: 'assistant',
-        content: err instanceof Error ? err.message : 'Unable to reach AI Coach.',
+        content: cleanMessage,
         timestamp: new Date().toISOString(),
         status: 'error'
       };
       setSessions((prev) =>
         prev.map((s) =>
-          s.id === activeSession.id ? { ...s, messages: [...baseMessages, errMsg] } : s
+          s.id === sessionId ? { ...s, messages: [...baseMessages, errMsg] } : s
         )
       );
     } finally {
+      sendingRef.current = false;
       setIsSending(false);
     }
   };
@@ -245,7 +275,8 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
                 {isError && (
                   <button
                     onClick={() => retryLastUserMessage(msg.id)}
-                    className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 hover:bg-rose-200 text-xs font-semibold text-rose-700"
+                    disabled={isSending}
+                    className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-100 hover:bg-rose-200 disabled:opacity-50 text-xs font-semibold text-rose-700"
                   >
                     <RefreshCw className="w-3 h-3" />
                     Retry

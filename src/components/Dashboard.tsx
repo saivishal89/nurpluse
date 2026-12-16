@@ -11,6 +11,7 @@ interface DashboardProps {
   weightLogs: WeightLogEntry[];
   onNavigate: (tab: ActiveTab) => void;
   onOpenManualFood: () => void;
+  onOpenProfile?: () => void;
   onDeleteFoodLog: (id: string) => void;
   onAddWater: (amountMl: number) => void;
   onAddWeightLog: (weightKg: number, note?: string) => void;
@@ -24,18 +25,20 @@ export function Dashboard({
   weightLogs,
   onNavigate,
   onOpenManualFood,
+  onOpenProfile,
   onDeleteFoodLog,
   onAddWater,
   onAddWeightLog,
   onSaveProfile
 }: DashboardProps) {
-  const totalCalories = foodLogs.reduce((sum, item) => sum + item.calories, 0);
-  const totalProtein = Math.round(foodLogs.reduce((sum, item) => sum + item.protein, 0));
-  const totalCarbs = Math.round(foodLogs.reduce((sum, item) => sum + item.carbs, 0));
-  const totalFat = Math.round(foodLogs.reduce((sum, item) => sum + item.fat, 0));
-  const totalFiber = Math.round(foodLogs.reduce((sum, item) => sum + item.fiber, 0));
+  const totalCalories = Math.round(foodLogs.reduce((sum, item) => sum + (Number(item.calories) || 0), 0));
+  const totalProtein = Math.round(foodLogs.reduce((sum, item) => sum + (Number(item.protein) || 0), 0));
+  const totalCarbs = Math.round(foodLogs.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0));
+  const totalFat = Math.round(foodLogs.reduce((sum, item) => sum + (Number(item.fat) || 0), 0));
+  const totalFiber = Math.round(foodLogs.reduce((sum, item) => sum + (Number(item.fiber) || 0), 0));
 
   const remaining = Math.max(0, profile.targetCalories - totalCalories);
+  const overCalories = Math.max(0, totalCalories - profile.targetCalories);
   const caloriePct = Math.min(100, Math.round((totalCalories / Math.max(profile.targetCalories, 1)) * 100));
   const burnGoal = profile.dailyBurnTarget ?? Math.max(250, profile.tdee - Math.round(profile.bmr * 1.2));
   const radius = 48;
@@ -53,6 +56,25 @@ export function Dashboard({
 
   return (
     <div className="space-y-3.5 sm:space-y-6">
+      {!profile.profileConfigured && onOpenProfile && (
+        <div className="glass-card rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3 border border-blue-200/80">
+          <div className="min-w-0">
+            <div className="text-xs sm:text-sm font-semibold text-slate-900">
+              Complete your biometrics for personalized targets
+            </div>
+            <div className="text-[11px] text-slate-500">
+              Showing starter baseline until you enter your age, height, weight &amp; goal.
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            className="neu-btn-primary rounded-full px-3.5 py-1.5 text-xs font-semibold shrink-0"
+          >
+            Set Profile
+          </button>
+        </div>
+      )}
       {/* Top Hero Grid */}
       <div className="grid lg:grid-cols-3 gap-3.5 sm:gap-6">
         {/* 1. Hero Daily Energy Balance Card */}
@@ -99,9 +121,11 @@ export function Dashboard({
               </svg>
               <div className="absolute w-[72px] h-[72px] sm:w-24 sm:h-24 rounded-full glass-card flex flex-col items-center justify-center text-center">
                 <span className="text-lg sm:text-2xl font-bold font-mono-num text-slate-900 leading-none">
-                  {remaining}
+                  {overCalories > 0 ? overCalories : remaining}
                 </span>
-                <span className="text-[10px] font-semibold text-slate-500 mt-1">kcal left</span>
+                <span className="text-[10px] font-semibold text-slate-500 mt-1">
+                  {overCalories > 0 ? 'kcal over' : 'kcal left'}
+                </span>
               </div>
             </div>
 

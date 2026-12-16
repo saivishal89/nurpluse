@@ -1,6 +1,7 @@
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Printer, TrendingUp } from 'lucide-react';
 import { FoodLogEntry, UserProfile, WaterLog } from '../types';
+import { getLastNDaysKeys, getLocalDateKey } from '../utils/date';
 
 interface WeeklyReportsProps {
   profile: UserProfile;
@@ -9,20 +10,34 @@ interface WeeklyReportsProps {
 }
 
 export function WeeklyReports({ profile, foodLogs, waterLog }: WeeklyReportsProps) {
-  const todayCalories = foodLogs.reduce((acc, f) => acc + f.calories, 0);
-  const todayProtein = foodLogs.reduce((acc, f) => acc + f.protein, 0);
-  const todayCarbs = foodLogs.reduce((acc, f) => acc + f.carbs, 0);
-  const todayFat = foodLogs.reduce((acc, f) => acc + f.fat, 0);
+  const todayKey = getLocalDateKey();
+  const dailyTotals = new Map<
+    string,
+    { calories: number; protein: number; carbs: number; fat: number }
+  >();
 
-  const weeklyData = [
-    { day: 'Mon', calories: Math.round(profile.targetCalories * 0.94), target: profile.targetCalories },
-    { day: 'Tue', calories: Math.round(profile.targetCalories * 1.02), target: profile.targetCalories },
-    { day: 'Wed', calories: Math.round(profile.targetCalories * 0.97), target: profile.targetCalories },
-    { day: 'Thu', calories: Math.round(profile.targetCalories * 0.99), target: profile.targetCalories },
-    { day: 'Fri', calories: Math.round(profile.targetCalories * 1.04), target: profile.targetCalories },
-    { day: 'Sat', calories: Math.round(profile.targetCalories * 0.92), target: profile.targetCalories },
-    { day: 'Today', calories: todayCalories, target: profile.targetCalories }
-  ];
+  for (const entry of foodLogs) {
+    const key = getLocalDateKey(entry.timestamp);
+    const prev = dailyTotals.get(key) || { calories: 0, protein: 0, carbs: 0, fat: 0 };
+    dailyTotals.set(key, {
+      calories: prev.calories + (Number(entry.calories) || 0),
+      protein: prev.protein + (Number(entry.protein) || 0),
+      carbs: prev.carbs + (Number(entry.carbs) || 0),
+      fat: prev.fat + (Number(entry.fat) || 0)
+    });
+  }
+
+  const todayStats = dailyTotals.get(todayKey) || { calories: 0, protein: 0, carbs: 0, fat: 0 };
+  const todayCalories = Math.round(todayStats.calories);
+  const todayProtein = todayStats.protein;
+  const todayCarbs = todayStats.carbs;
+  const todayFat = todayStats.fat;
+
+  const weeklyData = getLastNDaysKeys(7).map(({ key, label }) => ({
+    day: label,
+    calories: Math.round(dailyTotals.get(key)?.calories || 0),
+    target: profile.targetCalories
+  }));
 
   const calorieAdherence = Math.min(
     100,

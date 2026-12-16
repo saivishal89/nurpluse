@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Dumbbell, Loader2, RefreshCw, Sparkles, Timer } from 'lucide-react';
 import { UserProfile, WeeklyWorkoutPlan } from '../types';
 import { soundEngine } from '../utils/sound';
-import { apiUrl } from '../utils/api';
+import { fetchApiJson, sanitizeErrorMessage } from '../utils/api';
 
 interface WorkoutPlannerProps {
   profile: UserProfile;
@@ -39,20 +39,28 @@ export function WorkoutPlanner({
   const activeDay = workoutPlan.days[selectedDayIdx] || workoutPlan.days[0];
 
   const regenerateSplit = async () => {
+    if (loading) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(apiUrl('/api/generate-workout-plan'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `Failed (${res.status})`);
+      const data = await fetchApiJson<WeeklyWorkoutPlan>(
+        '/api/generate-workout-plan',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profile })
+        },
+        40_000
+      );
       onUpdateWorkoutPlan(data);
       setSelectedDayIdx(0);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to generate workout split.');
+      setError(
+        sanitizeErrorMessage(
+          err instanceof Error ? err.message : '',
+          'Unable to generate workout split. Please tap Retry.'
+        )
+      );
     } finally {
       setLoading(false);
     }

@@ -55,13 +55,17 @@ export interface UserProfile {
   waterTargetMl: number;
   dailyBurnTarget?: number;
   customCalories?: number | null;
+  profileConfigured?: boolean;
   bmi: number;
   bmiCategory: 'Underweight' | 'Normal' | 'Overweight' | 'Obese';
 }
 
 export interface AnalyzedFoodItem {
   name: string;
+  quantity?: number;
+  unit?: string;
   portion: string;
+  cookingMethod?: string;
   calories: number;
   protein: number;
   carbs: number;
