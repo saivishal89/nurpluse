@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { LogIn, LogOut, UserCircle2, X } from 'lucide-react';
 import type { AuthUser } from '../utils/auth';
+import { NumericInput } from './NumericInput';
 import {
   ActivityLevel,
   DietaryPreference,
@@ -163,10 +164,12 @@ export function ProfileModal({
             </div>
             <div>
               <label className="text-xs font-medium text-slate-600 block mb-1">Age</label>
-              <input
-                type="number"
+              <NumericInput
+                min={13}
+                max={100}
                 value={draft.age}
-                onChange={(e) => updateField('age', Number(e.target.value))}
+                fallback={28}
+                onValueChange={(next) => updateField('age', next)}
                 className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm font-mono-num"
               />
             </div>
@@ -187,30 +190,36 @@ export function ProfileModal({
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
               <label className="text-xs font-medium text-slate-600 block mb-1">Height (cm)</label>
-              <input
-                type="number"
+              <NumericInput
+                min={100}
+                max={250}
                 value={draft.heightCm}
-                onChange={(e) => updateField('heightCm', Number(e.target.value))}
+                fallback={172}
+                onValueChange={(next) => updateField('heightCm', next)}
                 className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm font-mono-num"
               />
             </div>
             <div>
               <label className="text-xs font-medium text-slate-600 block mb-1">Current Weight (kg)</label>
-              <input
-                type="number"
-                step="0.1"
+              <NumericInput
+                allowDecimal
+                min={30}
+                max={300}
                 value={draft.weightKg}
-                onChange={(e) => updateField('weightKg', Number(e.target.value))}
+                fallback={72}
+                onValueChange={(next) => updateField('weightKg', next)}
                 className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm font-mono-num"
               />
             </div>
             <div>
               <label className="text-xs font-medium text-slate-600 block mb-1">Target Weight (kg)</label>
-              <input
-                type="number"
-                step="0.1"
+              <NumericInput
+                allowDecimal
+                min={30}
+                max={300}
                 value={draft.targetWeightKg}
-                onChange={(e) => updateField('targetWeightKg', Number(e.target.value))}
+                fallback={68}
+                onValueChange={(next) => updateField('targetWeightKg', next)}
                 className="w-full px-3.5 py-2 rounded-2xl neu-input text-sm font-mono-num"
               />
             </div>

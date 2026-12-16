@@ -52,14 +52,14 @@ export function Dashboard({
   });
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-3.5 sm:space-y-6">
       {/* Top Hero Grid */}
-      <div className="grid lg:grid-cols-3 gap-4 sm:gap-6">
+      <div className="grid lg:grid-cols-3 gap-3.5 sm:gap-6">
         {/* 1. Hero Daily Energy Balance Card */}
-        <div className="lg:col-span-2 glass-card rounded-[28px] p-5 sm:p-6 space-y-4 sm:space-y-5">
+        <div className="lg:col-span-2 glass-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-6 space-y-3.5 sm:space-y-5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <h1 className="text-lg font-semibold text-slate-900 flex items-center gap-2">
+              <h1 className="text-base sm:text-lg font-semibold text-slate-900 flex items-center gap-2">
                 <Flame className="w-4 h-4 text-blue-600" />
                 Daily Energy Balance
               </h1>
@@ -73,9 +73,9 @@ export function Dashboard({
           </div>
 
           {/* Ring + Compact Eat/Burn/BMI Summary */}
-          <div className="flex items-center gap-4 sm:gap-6">
-            <div className="relative w-32 h-32 sm:w-36 sm:h-36 shrink-0 flex items-center justify-center">
-              <svg className="w-32 h-32 sm:w-36 sm:h-36 -rotate-90" viewBox="0 0 120 120">
+          <div className="flex items-center gap-3 sm:gap-6">
+            <div className="relative w-28 h-28 sm:w-36 sm:h-36 shrink-0 flex items-center justify-center">
+              <svg className="w-28 h-28 sm:w-36 sm:h-36 -rotate-90" viewBox="0 0 120 120">
                 <defs>
                   <linearGradient id="calorieRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="#2563eb" />
@@ -97,28 +97,28 @@ export function Dashboard({
                   className="transition-all duration-500"
                 />
               </svg>
-              <div className="absolute w-20 h-20 sm:w-24 sm:h-24 rounded-full glass-card flex flex-col items-center justify-center text-center">
-                <span className="text-xl sm:text-2xl font-bold font-mono-num text-slate-900 leading-none">
+              <div className="absolute w-[72px] h-[72px] sm:w-24 sm:h-24 rounded-full glass-card flex flex-col items-center justify-center text-center">
+                <span className="text-lg sm:text-2xl font-bold font-mono-num text-slate-900 leading-none">
                   {remaining}
                 </span>
                 <span className="text-[10px] font-semibold text-slate-500 mt-1">kcal left</span>
               </div>
             </div>
 
-            <div className="flex-1 grid grid-cols-1 gap-2">
-              <div className="inset-surface rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">
-                <span className="text-xs text-slate-500 font-medium">Eat</span>
-                <span className="text-xs font-mono-num font-bold text-slate-900">
+            <div className="flex-1 min-w-0 grid grid-cols-1 gap-2">
+              <div className="inset-surface rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2">
+                <span className="text-[11px] sm:text-xs text-slate-500 font-medium">Eat</span>
+                <span className="text-[11px] sm:text-xs font-mono-num font-bold text-slate-900 whitespace-nowrap">
                   {totalCalories.toLocaleString()} / {profile.targetCalories.toLocaleString()} kcal
                 </span>
               </div>
-              <div className="inset-surface rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">
-                <span className="text-xs text-slate-500 font-medium">Burn Goal</span>
-                <span className="text-xs font-mono-num font-bold text-slate-900">{burnGoal} kcal</span>
+              <div className="inset-surface rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2">
+                <span className="text-[11px] sm:text-xs text-slate-500 font-medium">Burn</span>
+                <span className="text-[11px] sm:text-xs font-mono-num font-bold text-slate-900 whitespace-nowrap">{burnGoal} kcal</span>
               </div>
-              <div className="inset-surface rounded-2xl px-3.5 py-2 flex items-center justify-between gap-2">
-                <span className="text-xs text-slate-500 font-medium">BMI</span>
-                <span className="text-xs font-mono-num font-bold text-blue-600">
+              <div className="inset-surface rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2">
+                <span className="text-[11px] sm:text-xs text-slate-500 font-medium">BMI</span>
+                <span className="text-[11px] sm:text-xs font-mono-num font-bold text-blue-600 whitespace-nowrap">
                   {profile.bmi} ({profile.bmiCategory})
                 </span>
               </div>
@@ -126,7 +126,7 @@ export function Dashboard({
           </div>
 
           {/* 2x2 Macro Bars */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             {[
               { label: 'Protein', current: totalProtein, target: profile.proteinGrams, barClass: 'bar-protein' },
               { label: 'Carbs', current: totalCarbs, target: profile.carbsGrams, barClass: 'bar-carbs' },
@@ -155,8 +155,8 @@ export function Dashboard({
         </div>
 
         {/* 2. Quick Actions & 3. Quick Hydration */}
-        <div className="space-y-4 sm:space-y-5">
-          <div className="glass-card rounded-[28px] p-5 space-y-3">
+        <div className="space-y-3.5 sm:space-y-5">
+          <div className="glass-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold text-slate-900">Quick Actions</h2>
               <button
@@ -194,7 +194,7 @@ export function Dashboard({
             </button>
           </div>
 
-          <div className="glass-card rounded-[28px] p-5 space-y-3">
+          <div className="glass-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Droplets, Plus, RotateCcw, Bell, CheckCircle2 } from 'lucide-react';
 import { WaterLog, WaterReminder } from '../types';
+import { NumericInput } from './NumericInput';
 
 interface WaterTrackerProps {
   waterLog: WaterLog;
@@ -107,13 +108,12 @@ export function WaterTracker({
             +500 ml
           </button>
           <div className="flex items-center gap-1.5 flex-1 min-w-[140px]">
-            <input
-              type="number"
+            <NumericInput
               min={50}
               max={2000}
-              step={50}
               value={customMl}
-              onChange={(e) => setCustomMl(Number(e.target.value) || 250)}
+              fallback={250}
+              onValueChange={setCustomMl}
               className="flex-1 min-w-0 px-3 py-2 rounded-full neu-input text-xs font-mono-num"
             />
             <button

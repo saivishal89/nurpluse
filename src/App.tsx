@@ -311,7 +311,7 @@ function AuthenticatedApp({
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   return (
-    <div className="min-h-screen bg-mesh text-slate-800 pb-24 md:pb-12">
+    <div className="min-h-screen bg-mesh text-slate-800 pb-28 md:pb-12">
       <OfflineIndicator />
 
       <Header
@@ -330,7 +330,7 @@ function AuthenticatedApp({
         onSignOut={onSignOut}
       />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 sm:pt-6">
+      <main className="max-w-7xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-6">
         {activeTab === 'dashboard' && (
           <Dashboard
             profile={profile}
@@ -395,36 +395,36 @@ function AuthenticatedApp({
       {/* Floating Dock Mobile Navigation */}
       <nav
         aria-label="Primary navigation"
-        className="no-print md:hidden fixed bottom-4 inset-x-0 z-40 flex justify-center px-3 pointer-events-none"
+        className="no-print md:hidden fixed bottom-3 inset-x-0 z-40 flex justify-center px-3 pointer-events-none"
       >
-        <div className="pointer-events-auto glass-card rounded-full px-3 py-2 flex items-center gap-2.5">
+        <div className="pointer-events-auto glass-card rounded-full px-2.5 py-1.5 flex items-center gap-2">
           <button
             onClick={() => setActiveTab('dashboard')}
             aria-label="Today"
             aria-current={activeTab === 'dashboard' ? 'page' : undefined}
-            className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
               activeTab === 'dashboard' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-600'
             }`}
           >
-            <LayoutDashboard className="w-5 h-5" />
+            <LayoutDashboard className="w-[18px] h-[18px]" />
           </button>
 
           <button
             onClick={() => setActiveTab('coach')}
             aria-label="AI Coach"
             aria-current={activeTab === 'coach' ? 'page' : undefined}
-            className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
               activeTab === 'coach' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-600'
             }`}
           >
-            <Bot className="w-5 h-5" />
+            <Bot className="w-[18px] h-[18px]" />
           </button>
 
           <button
             onClick={() => setActiveTab('scanner')}
             aria-label="Scan AI"
             aria-current={activeTab === 'scanner' ? 'page' : undefined}
-            className={`w-12 h-12 rounded-full neu-btn-primary text-white flex items-center justify-center transition-transform duration-150 active:scale-95 ${
+            className={`w-11 h-11 rounded-full neu-btn-primary text-white flex items-center justify-center transition-transform duration-150 active:scale-95 ${
               activeTab === 'scanner' ? 'ring-2 ring-white shadow-lg scale-105' : ''
             }`}
           >
@@ -435,22 +435,22 @@ function AuthenticatedApp({
             onClick={() => setActiveTab('mealprep')}
             aria-label="Meals"
             aria-current={activeTab === 'mealprep' ? 'page' : undefined}
-            className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
               activeTab === 'mealprep' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-600'
             }`}
           >
-            <CalendarDays className="w-5 h-5" />
+            <CalendarDays className="w-[18px] h-[18px]" />
           </button>
 
           <button
             onClick={() => setActiveTab('workout')}
             aria-label="Workouts"
             aria-current={activeTab === 'workout' ? 'page' : undefined}
-            className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
+            className={`w-10 h-10 rounded-full flex items-center justify-center transition-transform duration-150 active:scale-95 ${
               activeTab === 'workout' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-600'
             }`}
           >
-            <Dumbbell className="w-5 h-5" />
+            <Dumbbell className="w-[18px] h-[18px]" />
           </button>
         </div>
       </nav>

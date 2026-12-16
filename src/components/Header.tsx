@@ -62,31 +62,31 @@ export function Header({
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-white/80 bg-[#ebf0f7]/85 backdrop-blur-xl">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="h-16 flex items-center justify-between gap-2">
+      <div className="max-w-7xl mx-auto px-3.5 sm:px-6">
+        <div className="h-14 sm:h-16 flex items-center justify-between gap-2">
           {/* Brand */}
           <button
             onClick={() => onSelectTab('dashboard')}
-            className="flex items-center gap-2.5 text-left group min-w-0"
+            className="flex items-center gap-2 sm:gap-2.5 text-left group min-w-0"
           >
-            <div className="w-10 h-10 rounded-2xl neu-btn-primary flex items-center justify-center shrink-0">
-              <Flame className="w-5 h-5 text-white" />
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl neu-btn-primary flex items-center justify-center shrink-0">
+              <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
             </div>
             <div className="min-w-0">
-              <div className="font-bold text-[15px] sm:text-base tracking-tight text-slate-900 leading-tight truncate">
+              <div className="font-bold text-sm sm:text-base tracking-tight text-slate-900 leading-tight whitespace-nowrap">
                 NutriPulse <span className="text-blue-600">AI</span>
               </div>
-              <div className="text-[11px] font-mono-num text-slate-500 mt-0.5 truncate">
+              <div className="hidden sm:block text-[11px] font-mono-num text-slate-500 mt-0.5 truncate">
                 {profile.targetCalories.toLocaleString()} kcal · {profile.dietaryPreference.replace('_', ' ')}
               </div>
             </div>
           </button>
 
           {/* Status Pills & Actions */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               onClick={() => onSelectTab('streaks')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono-num font-semibold transition-all ${
+              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-mono-num font-semibold transition-all ${
                 activeTab === 'streaks' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-800'
               }`}
               title="Current Streak & Milestones"
@@ -97,7 +97,7 @@ export function Header({
 
             <button
               onClick={() => onSelectTab('water')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono-num font-semibold transition-all ${
+              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-mono-num font-semibold transition-all ${
                 activeTab === 'water' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-800'
               }`}
               title="Daily Hydration"

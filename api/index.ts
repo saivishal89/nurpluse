@@ -158,7 +158,8 @@ function getGenAIClient(): GoogleGenAI | null {
   if (!apiKey || apiKey === 'YOUR_GEMINI_API_KEY') {
     return null;
   }
-  return new GoogleGenAI(apiKey.startsWith('AQ.') ? { apiKey, vertexai: true } : { apiKey });
+  const useVertex = process.env.GOOGLE_GENAI_USE_VERTEXAI === 'true';
+  return new GoogleGenAI(useVertex ? { apiKey, vertexai: true } : { apiKey });
 }
 
 function getOpenAICompatConfig(): { baseUrl: string; apiKey: string } | null {
@@ -225,8 +226,34 @@ class HttpStatusError extends Error {
   }
 }
 
+function normalizeGeminiError(err: unknown): HttpStatusError {
+  if (err instanceof HttpStatusError) {
+    return err;
+  }
+  let status = extractHttpStatus(err);
+  let message = err instanceof Error ? err.message : 'AI inference failed.';
+
+  if (message.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(message) as {
+        error?: { code?: number; message?: string };
+      };
+      if (typeof parsed?.error?.code === 'number' && status === 500) {
+        status = parsed.error.code;
+      }
+      if (typeof parsed?.error?.message === 'string' && parsed.error.message.trim()) {
+        message = parsed.error.message.trim();
+      }
+    } catch {
+      // Keep original message if not valid JSON
+    }
+  }
+
+  return new HttpStatusError(status, message);
+}
+
 async function runAICompletion(input: AICompletionInput): Promise<string> {
-  const geminiModel = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+  const configuredModel = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash';
   const openAIConfig = getOpenAICompatConfig();
   if (openAIConfig) {
     const { baseUrl, apiKey } = openAIConfig;
@@ -321,21 +348,41 @@ async function runAICompletion(input: AICompletionInput): Promise<string> {
     };
   });
 
-  const response = await ai.models.generateContent({
-    model: geminiModel,
-    contents,
-    config: {
-      ...(input.systemInstruction ? { systemInstruction: input.systemInstruction } : {}),
-      ...(input.jsonMode ? { responseMimeType: 'application/json' } : {}),
-      temperature: input.temperature ?? 0.7
-    }
-  });
+  const modelCandidates = Array.from(
+    new Set([configuredModel, 'gemini-3.5-flash', 'gemini-3.5-flash-lite'])
+  );
 
-  const text = response.text?.trim();
-  if (!text) {
-    throw new HttpStatusError(500, 'AI returned an empty response.');
+  let lastError: HttpStatusError | null = null;
+  for (let i = 0; i < modelCandidates.length; i += 1) {
+    const model = modelCandidates[i];
+    try {
+      const response = await ai.models.generateContent({
+        model,
+        contents,
+        config: {
+          ...(input.systemInstruction ? { systemInstruction: input.systemInstruction } : {}),
+          ...(input.jsonMode ? { responseMimeType: 'application/json' } : {}),
+          temperature: input.temperature ?? 0.7
+        }
+      });
+
+      const text = response.text?.trim();
+      if (!text) {
+        throw new HttpStatusError(500, 'AI returned an empty response.');
+      }
+      return text;
+    } catch (err) {
+      const normalized = normalizeGeminiError(err);
+      lastError = normalized;
+      const isRetryable =
+        normalized.status === 404 || normalized.status === 429 || normalized.status >= 500;
+      if (!isRetryable || i === modelCandidates.length - 1) {
+        throw normalized;
+      }
+    }
   }
-  return text;
+
+  throw lastError ?? new HttpStatusError(500, 'AI inference failed.');
 }
 
 function extractHttpStatus(err: unknown): number {

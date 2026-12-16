@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { FoodLogEntry, MealType, VerifiedFoodItem } from '../types';
 import { VERIFIED_FOOD_DATABASE, scaleVerifiedFood } from '../data/verifiedFoodDatabase';
+import { NumericInput } from './NumericInput';
 
 interface ManualFoodModalProps {
   onAddFood: (entry: Omit<FoodLogEntry, 'id' | 'timestamp'>) => void;
@@ -189,23 +190,23 @@ export function ManualFoodModal({ onAddFood, onClose }: ManualFoodModalProps) {
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
               <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Calories</label>
-                <input type="number" value={customCalories} onChange={(e) => setCustomCalories(Number(e.target.value))} className="w-full px-3 py-2 rounded-2xl neu-input text-sm font-mono-num" />
+                <NumericInput min={0} max={5000} value={customCalories} fallback={0} onValueChange={setCustomCalories} className="w-full px-3 py-2 rounded-2xl neu-input text-sm font-mono-num" />
               </div>
               <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Protein (g)</label>
-                <input type="number" value={customProtein} onChange={(e) => setCustomProtein(Number(e.target.value))} className="w-full px-3 py-2 rounded-2xl neu-input text-sm font-mono-num" />
+                <NumericInput allowDecimal min={0} max={500} value={customProtein} fallback={0} onValueChange={setCustomProtein} className="w-full px-3 py-2 rounded-2xl neu-input text-sm font-mono-num" />
               </div>
               <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Carbs (g)</label>
-                <input type="number" value={customCarbs} onChange={(e) => setCustomCarbs(Number(e.target.value))} className="w-full px-3 py-2 rounded-2xl neu-input text-sm font-mono-num" />
+                <NumericInput allowDecimal min={0} max={500} value={customCarbs} fallback={0} onValueChange={setCustomCarbs} className="w-full px-3 py-2 rounded-2xl neu-input text-sm font-mono-num" />
               </div>
               <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Fat (g)</label>
-                <input type="number" value={customFat} onChange={(e) => setCustomFat(Number(e.target.value))} className="w-full px-3 py-2 rounded-2xl neu-input text-sm font-mono-num" />
+                <NumericInput allowDecimal min={0} max={500} value={customFat} fallback={0} onValueChange={setCustomFat} className="w-full px-3 py-2 rounded-2xl neu-input text-sm font-mono-num" />
               </div>
               <div>
                 <label className="text-xs font-medium text-slate-600 block mb-1">Fiber (g)</label>
-                <input type="number" value={customFiber} onChange={(e) => setCustomFiber(Number(e.target.value))} className="w-full px-3 py-2 rounded-2xl neu-input text-sm font-mono-num" />
+                <NumericInput allowDecimal min={0} max={200} value={customFiber} fallback={0} onValueChange={setCustomFiber} className="w-full px-3 py-2 rounded-2xl neu-input text-sm font-mono-num" />
               </div>
             </div>
             <button type="submit" className="w-full py-2.5 rounded-full neu-btn-primary text-sm font-bold">

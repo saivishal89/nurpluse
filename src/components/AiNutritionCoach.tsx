@@ -154,7 +154,7 @@ export function AiNutritionCoach({ profile, userScope }: AiNutritionCoachProps) 
   };
 
   return (
-    <div className="glass-card rounded-[28px] overflow-hidden flex flex-col h-[calc(100vh-12rem)] md:h-[74vh] min-h-[460px] relative">
+    <div className="glass-card rounded-[24px] sm:rounded-[28px] overflow-hidden flex flex-col h-[calc(100dvh-10.5rem)] md:h-[74vh] min-h-[300px] sm:min-h-[440px] relative">
       {/* Compact Top Bar */}
       <div className="px-4 sm:px-5 py-3 border-b border-white/80 flex items-center justify-between gap-2 bg-[#ebf0f7]/70">
         <div className="flex items-center gap-2.5 min-w-0">
