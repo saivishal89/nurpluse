@@ -7,10 +7,13 @@
 }
 
 @layer base {
-  html {
+  html,
+  body {
     font-family: var(--font-sans);
     background-color: #e8eef6;
     color: #1e293b;
+    overflow-x: clip;
+    max-width: 100%;
   }
 
   h1, h2, h3, h4 {

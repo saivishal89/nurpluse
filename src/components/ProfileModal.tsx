@@ -160,6 +160,26 @@ export function ProfileModal({
           </div>
         </div>
 
+        {/* Live Macro Preview */}
+        <div className="grid grid-cols-4 gap-2 text-center">
+          <div className="inset-surface rounded-xl py-2 px-1">
+            <div className="font-mono-num text-xs font-bold text-blue-600">{draft.proteinGrams}g</div>
+            <div className="text-[10px] text-slate-500">Protein</div>
+          </div>
+          <div className="inset-surface rounded-xl py-2 px-1">
+            <div className="font-mono-num text-xs font-bold text-indigo-600">{draft.carbsGrams}g</div>
+            <div className="text-[10px] text-slate-500">Carbs</div>
+          </div>
+          <div className="inset-surface rounded-xl py-2 px-1">
+            <div className="font-mono-num text-xs font-bold text-cyan-600">{draft.fatGrams}g</div>
+            <div className="text-[10px] text-slate-500">Fat</div>
+          </div>
+          <div className="inset-surface rounded-xl py-2 px-1">
+            <div className="font-mono-num text-xs font-bold text-emerald-600">{draft.fiberGrams}g</div>
+            <div className="text-[10px] text-slate-500">Fiber</div>
+          </div>
+        </div>
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid sm:grid-cols-3 gap-3">
             <div>
@@ -384,17 +404,17 @@ export function ProfileModal({
             </div>
           </div>
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-200/80">
+          <div className="flex items-center gap-3 pt-4 border-t border-slate-200/80">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-full neu-btn-soft text-xs font-semibold"
+              className="h-10 px-5 rounded-full neu-btn-soft text-xs font-semibold inline-flex items-center justify-center shrink-0"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-1 sm:flex-none px-5 py-2.5 rounded-full neu-btn-primary text-xs font-semibold"
+              className="h-10 flex-1 sm:flex-none sm:ml-auto px-5 rounded-full neu-btn-primary text-xs font-semibold inline-flex items-center justify-center"
             >
               Save Biometrics &amp; Recalculate
             </button>

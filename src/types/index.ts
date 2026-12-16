@@ -232,6 +232,7 @@ export interface Milestone {
 }
 
 export interface NotificationSettings {
+  settingsVersion?: number;
   enabled: boolean;
   soundEnabled: boolean;
   mealReminders: boolean;

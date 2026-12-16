@@ -1,15 +1,35 @@
 import { useEffect, useRef } from 'react';
 import { AppNotification, NotificationSettings, WaterReminder } from '../types';
 import { getLocalDateKey } from '../utils/date';
-import { dispatchBrowserNotification } from '../utils/notifications';
+import {
+  dispatchBrowserNotification,
+  dispatchHydrationReminderNotification,
+  syncAndroidHydrationSchedule
+} from '../utils/notifications';
 import { soundEngine } from '../utils/sound';
 
 export function useNotificationScheduler(
   settings: NotificationSettings,
   onTriggerNotification: (notification: Omit<AppNotification, 'id' | 'timestamp' | 'read'>) => void,
-  waterReminders: WaterReminder[] = []
+  waterReminders: WaterReminder[] = [],
+  waterConsumedMl = 0,
+  waterTargetMl = 2500
 ) {
   const lastFiredRef = useRef<Record<string, string>>({});
+  const waterStateRef = useRef({ consumedMl: waterConsumedMl, targetMl: waterTargetMl });
+  waterStateRef.current = { consumedMl: waterConsumedMl, targetMl: waterTargetMl };
+
+  useEffect(() => {
+    const active = Boolean(settings.enabled && settings.hydrationReminders);
+    const intervalMins = Math.max(1, Number(settings.hydrationIntervalMinutes) || 3);
+    syncAndroidHydrationSchedule(active, intervalMins, waterConsumedMl, waterTargetMl);
+  }, [
+    settings.enabled,
+    settings.hydrationReminders,
+    settings.hydrationIntervalMinutes,
+    waterConsumedMl,
+    waterTargetMl
+  ]);
 
   useEffect(() => {
     if (!settings.enabled) return;
@@ -69,13 +89,14 @@ export function useNotificationScheduler(
         );
       }
 
-      if (settings.hydrationReminders) {
+      if (settings.hydrationReminders && waterStateRef.current.consumedMl < waterStateRef.current.targetMl) {
+        const remainingMl = Math.max(0, waterStateRef.current.targetMl - waterStateRef.current.consumedMl);
         for (const wr of waterReminders) {
           if (wr.enabled && hhmm === wr.time) {
             fireOncePerMinute(
               `water-${wr.id}`,
               wr.label || 'Hydration Reminder',
-              'Drink a 250 ml glass of water to stay on pace for your daily goal.',
+              `Drink a 250 ml glass of water (${remainingMl.toLocaleString()} ml left for today's goal).`,
               'hydration'
             );
           }
@@ -90,12 +111,19 @@ export function useNotificationScheduler(
 
   useEffect(() => {
     if (!settings.enabled || !settings.hydrationReminders) return;
-    const ms = Math.max(15, settings.hydrationIntervalMinutes) * 60 * 1000;
+    const intervalMinutes = Math.max(1, Number(settings.hydrationIntervalMinutes) || 3);
+    const ms = intervalMinutes * 60 * 1000;
+
     const timer = window.setInterval(() => {
-      const title = 'Hydration Check';
-      const body = 'Drink a 250 ml glass of water to stay on pace for your daily goal.';
+      const { consumedMl, targetMl } = waterStateRef.current;
+      if (consumedMl >= targetMl) {
+        return;
+      }
+      const remainingMl = Math.max(0, targetMl - consumedMl);
+      const title = 'Water Reminder';
+      const body = `Time to drink a 250 ml glass of water (${remainingMl.toLocaleString()} ml left for your goal).`;
       if (settings.soundEnabled) soundEngine.playWater();
-      dispatchBrowserNotification(title, body);
+      dispatchHydrationReminderNotification(title, body, intervalMinutes);
       onTriggerNotification({ title, body, type: 'hydration' });
     }, ms);
 

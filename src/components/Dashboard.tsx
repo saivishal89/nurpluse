@@ -80,7 +80,7 @@ export function Dashboard({
       {/* Top Hero Grid */}
       <div className="grid lg:grid-cols-3 gap-3.5 sm:gap-6">
         {/* 1. Hero Daily Energy Balance Card */}
-        <div className="lg:col-span-2 glass-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-6 space-y-3.5 sm:space-y-5">
+        <div className="lg:col-span-2 glass-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-6 space-y-3.5 sm:space-y-5 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h1 className="text-base sm:text-lg font-semibold text-slate-900 flex items-center gap-2">
@@ -98,8 +98,8 @@ export function Dashboard({
 
           {/* Ring + Compact Eat/Burn/BMI Summary */}
           <div className="flex items-center gap-3 sm:gap-6">
-            <div className="relative w-28 h-28 sm:w-36 sm:h-36 shrink-0 flex items-center justify-center">
-              <svg className="w-28 h-28 sm:w-36 sm:h-36 -rotate-90" viewBox="0 0 120 120">
+            <div className="relative w-24 h-24 sm:w-36 sm:h-36 shrink-0 flex items-center justify-center">
+              <svg className="w-24 h-24 sm:w-36 sm:h-36 -rotate-90" viewBox="0 0 120 120">
                 <defs>
                   <linearGradient id="calorieRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                     <stop offset="0%" stopColor="#2563eb" />
@@ -121,29 +121,29 @@ export function Dashboard({
                   className="transition-all duration-500"
                 />
               </svg>
-              <div className="absolute w-[72px] h-[72px] sm:w-24 sm:h-24 rounded-full glass-card flex flex-col items-center justify-center text-center">
-                <span className="text-lg sm:text-2xl font-bold font-mono-num text-slate-900 leading-none">
+              <div className="absolute w-[62px] h-[62px] sm:w-24 sm:h-24 rounded-full glass-card flex flex-col items-center justify-center text-center">
+                <span className="text-base sm:text-2xl font-bold font-mono-num text-slate-900 leading-none">
                   {overCalories > 0 ? overCalories : remaining}
                 </span>
-                <span className="text-[10px] font-semibold text-slate-500 mt-1">
+                <span className="text-[9px] sm:text-[10px] font-semibold text-slate-500 mt-0.5 sm:mt-1">
                   {overCalories > 0 ? 'kcal over' : 'kcal left'}
                 </span>
               </div>
             </div>
 
             <div className="flex-1 min-w-0 grid grid-cols-1 gap-2">
-              <div className="inset-surface rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] sm:text-xs text-slate-500 font-medium">Eat</span>
-                <span className="text-[11px] sm:text-xs font-mono-num font-bold text-slate-900 whitespace-nowrap">
+              <div className="inset-surface rounded-2xl px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2 min-w-0">
+                <span className="text-[11px] sm:text-xs text-slate-500 font-medium shrink-0">Eat</span>
+                <span className="text-[11px] sm:text-xs font-mono-num font-bold text-slate-900 whitespace-nowrap truncate">
                   {totalCalories.toLocaleString()} / {profile.targetCalories.toLocaleString()} kcal
                 </span>
               </div>
-              <div className="inset-surface rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] sm:text-xs text-slate-500 font-medium">Burn</span>
+              <div className="inset-surface rounded-2xl px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2 min-w-0">
+                <span className="text-[11px] sm:text-xs text-slate-500 font-medium shrink-0">Burn</span>
                 <span className="text-[11px] sm:text-xs font-mono-num font-bold text-slate-900 whitespace-nowrap">{burnGoal} kcal</span>
               </div>
-              <div className="inset-surface rounded-2xl px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] sm:text-xs text-slate-500 font-medium">BMI</span>
+              <div className="inset-surface rounded-2xl px-3 sm:px-3.5 py-1.5 sm:py-2 flex items-center justify-between gap-2 min-w-0">
+                <span className="text-[11px] sm:text-xs text-slate-500 font-medium shrink-0">BMI</span>
                 <span className="text-[11px] sm:text-xs font-mono-num font-bold text-blue-600 whitespace-nowrap">
                   {profile.bmi} ({profile.bmiCategory})
                 </span>
@@ -181,23 +181,25 @@ export function Dashboard({
         </div>
 
         {/* 2. Quick Actions & 3. Quick Hydration */}
-        <div className="space-y-3.5 sm:space-y-5">
+        <div className="space-y-3.5 sm:space-y-5 min-w-0">
           <div className="glass-card rounded-[24px] sm:rounded-[28px] p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900">Quick Actions</h2>
               <div className="flex items-center gap-1.5">
                 {onOpenNotifications && (
                   <button
+                    type="button"
                     onClick={onOpenNotifications}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full neu-btn-soft text-[11px] font-semibold text-slate-700 hover:text-blue-600"
+                    className="h-7 inline-flex items-center justify-center gap-1 px-2.5 rounded-full neu-btn-soft text-[11px] font-semibold text-slate-700 hover:text-blue-600"
                   >
                     <Bell className="w-3 h-3 text-blue-600" />
                     Reminders
                   </button>
                 )}
                 <button
+                  type="button"
                   onClick={() => onNavigate('reports')}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full neu-btn-soft text-[11px] font-semibold text-blue-600"
+                  className="h-7 inline-flex items-center justify-center gap-1 px-2.5 rounded-full neu-btn-soft text-[11px] font-semibold text-blue-600"
                 >
                   <PieChart className="w-3 h-3" />
                   Insights
@@ -206,16 +208,18 @@ export function Dashboard({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <button
+                type="button"
                 onClick={() => onNavigate('scanner')}
-                className="flex flex-col items-start gap-1 p-3.5 rounded-2xl neu-btn-soft text-left transition-transform duration-150 active:scale-[0.98]"
+                className="h-full flex flex-col items-start justify-center gap-1 p-3.5 rounded-2xl neu-btn-soft text-left transition-transform duration-150 active:scale-[0.98]"
               >
                 <Camera className="w-5 h-5 text-blue-600 mb-0.5" />
                 <span className="text-xs font-semibold text-slate-900">Scan Meal AI</span>
                 <span className="text-[11px] text-slate-500">Photo macro scan</span>
               </button>
               <button
+                type="button"
                 onClick={() => onNavigate('coach')}
-                className="flex flex-col items-start gap-1 p-3.5 rounded-2xl neu-btn-soft text-left transition-transform duration-150 active:scale-[0.98]"
+                className="h-full flex flex-col items-start justify-center gap-1 p-3.5 rounded-2xl neu-btn-soft text-left transition-transform duration-150 active:scale-[0.98]"
               >
                 <Bot className="w-5 h-5 text-blue-600 mb-0.5" />
                 <span className="text-xs font-semibold text-slate-900">Ask AI Coach</span>

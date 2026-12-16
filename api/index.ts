@@ -790,7 +790,7 @@ ${cleanNotes ? `USER NOTES (HIGH PRIORITY — account accurately for stated item
 STRICT CALCULATION RULES:
 1. Identify each distinct food item, its exact quantity/count (e.g., if 3 eggs, quantity = 3, unit = "large eggs", calories/protein/fat calculated for ALL 3 eggs combined, e.g., ~215-240 kcal boiled or ~270-310 kcal scrambled/fried in oil/butter depending on visible preparation).
 2. Account for visible preparation method (boiled, steamed, pan-fried, deep-fried, curried, grilled, raw) and cooking fats/sauces when estimating calories and macros.
-3. Every numeric field MUST be a realistic non-negative number, and totalCalories / totalProtein / totalCarbs / totalFat / totalFiber MUST equal the sum of the items array.
+3. "carbs" MUST be total dietary carbohydrates and ALWAYS >= "fiber" (pure meats, eggs, oils, mayo, butter have 0g fiber; vegetables, legumes, grains have realistic USDA/ICMR fiber). Keep calories aligned with Atwater macros (calories ≈ protein×4 + carbs×4 + fat×9) and totalCalories/totalProtein/totalCarbs/totalFat/totalFiber equal to the sum of items.
 
 Return ONLY valid JSON matching this exact schema:
 {
@@ -844,17 +844,31 @@ Return ONLY valid JSON matching this exact schema:
             ? item.portion.trim()
             : `${quantity} ${unit}`;
 
+        const protein = Number(toNonNegativeNumber(item?.protein, 0).toFixed(1));
+        const rawCarbs = Number(toNonNegativeNumber(item?.carbs, 0).toFixed(1));
+        const fiber = Number(toNonNegativeNumber(item?.fiber, 0).toFixed(1));
+        const carbs = Number(Math.max(rawCarbs, fiber).toFixed(1));
+        const fat = Number(toNonNegativeNumber(item?.fat, 0).toFixed(1));
+        const rawCalories = Math.round(toNonNegativeNumber(item?.calories, 0));
+        const atwaterKcal = protein * 4 + Math.max(0, carbs - fiber) * 4 + fiber * 2 + fat * 9;
+        const calories =
+          rawCalories === 0 && atwaterKcal > 5
+            ? Math.round(atwaterKcal)
+            : atwaterKcal > 20 && rawCalories > 20 && Math.abs(rawCalories - atwaterKcal) > Math.max(40, atwaterKcal * 0.25)
+              ? Math.round(atwaterKcal)
+              : rawCalories;
+
         return {
           name,
           quantity,
           unit,
           portion,
           ...(cookingMethod ? { cookingMethod } : {}),
-          calories: Math.round(toNonNegativeNumber(item?.calories, 0)),
-          protein: Number(toNonNegativeNumber(item?.protein, 0).toFixed(1)),
-          carbs: Number(toNonNegativeNumber(item?.carbs, 0).toFixed(1)),
-          fat: Number(toNonNegativeNumber(item?.fat, 0).toFixed(1)),
-          fiber: Number(toNonNegativeNumber(item?.fiber, 0).toFixed(1))
+          calories,
+          protein,
+          carbs,
+          fat,
+          fiber
         };
       })
       .filter((item) => item.name.length > 0);

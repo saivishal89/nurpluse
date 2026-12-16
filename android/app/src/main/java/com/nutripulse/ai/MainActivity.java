@@ -4,6 +4,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
@@ -137,42 +138,77 @@ public class MainActivity extends BridgeActivity {
             if (!hasNotificationPermissionInternal()) {
                 return false;
             }
-            NotificationManager manager = getSystemService(NotificationManager.class);
-            if (manager == null) {
+            int notificationId = (int) (System.currentTimeMillis() & 0x7fffffff);
+            return HydrationReminderReceiver.postSystemNotification(
+                MainActivity.this,
+                title,
+                body,
+                notificationId
+            );
+        }
+
+        @JavascriptInterface
+        public boolean showHydrationReminder(String title, String body, int intervalMinutes) {
+            if (!hasNotificationPermissionInternal()) {
+                return false;
+            }
+            int safeInterval = Math.max(1, intervalMinutes);
+            long intervalMs = safeInterval * 60_000L;
+            SharedPreferences prefs = getSharedPreferences(
+                HydrationReminderReceiver.PREFS_NAME,
+                MODE_PRIVATE
+            );
+            long now = System.currentTimeMillis();
+            long lastFired = prefs.getLong("last_fired_ms", 0L);
+            if (now - lastFired < Math.max(30_000L, intervalMs - 15_000L)) {
                 return false;
             }
 
-            Intent launchIntent = new Intent(MainActivity.this, MainActivity.class);
-            launchIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            int pendingFlags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
-                ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-                : PendingIntent.FLAG_UPDATE_CURRENT;
-            PendingIntent pendingIntent = PendingIntent.getActivity(
+            boolean shown = HydrationReminderReceiver.postSystemNotification(
                 MainActivity.this,
-                0,
-                launchIntent,
-                pendingFlags
+                title,
+                body,
+                4402
             );
+            if (shown) {
+                prefs.edit().putLong("last_fired_ms", now).apply();
+                if (prefs.getBoolean("enabled", false)) {
+                    HydrationReminderReceiver.scheduleNext(MainActivity.this, intervalMs);
+                }
+            }
+            return shown;
+        }
 
-            int iconRes = getApplicationInfo().icon;
-            if (iconRes == 0) {
-                iconRes = android.R.drawable.ic_dialog_info;
+        @JavascriptInterface
+        public void syncHydrationSchedule(
+            boolean enabled,
+            int intervalMinutes,
+            int consumedMl,
+            int targetMl
+        ) {
+            int safeInterval = Math.max(1, Math.min(180, intervalMinutes));
+            SharedPreferences prefs = getSharedPreferences(
+                HydrationReminderReceiver.PREFS_NAME,
+                MODE_PRIVATE
+            );
+            int prevInterval = prefs.getInt("interval_minutes", -1);
+            boolean wasActive = prefs.getBoolean("alarm_active", false);
+
+            prefs.edit()
+                .putBoolean("enabled", enabled)
+                .putInt("interval_minutes", safeInterval)
+                .putInt("consumed_ml", Math.max(0, consumedMl))
+                .putInt("target_ml", Math.max(250, targetMl))
+                .apply();
+
+            if (!enabled || consumedMl >= targetMl) {
+                HydrationReminderReceiver.cancel(MainActivity.this);
+                return;
             }
 
-            NotificationCompat.Builder builder = new NotificationCompat.Builder(
-                MainActivity.this,
-                NOTIFICATION_CHANNEL_ID
-            )
-                .setSmallIcon(iconRes)
-                .setContentTitle(title != null && !title.isEmpty() ? title : "NutriPulse AI")
-                .setContentText(body != null ? body : "")
-                .setStyle(new NotificationCompat.BigTextStyle().bigText(body != null ? body : ""))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setAutoCancel(true)
-                .setContentIntent(pendingIntent);
-
-            manager.notify((int) (System.currentTimeMillis() & 0x7fffffff), builder.build());
-            return true;
+            if (!wasActive || prevInterval != safeInterval) {
+                HydrationReminderReceiver.scheduleNext(MainActivity.this, safeInterval * 60_000L);
+            }
         }
     }
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, CalendarDays, Camera, Dumbbell, Flame, LayoutDashboard } from 'lucide-react';
 import {
   ActiveTab,
@@ -29,8 +29,11 @@ import { calculateBMI, recomputeProfileTargets, sanitizeAndRecomputeProfile } fr
 import { getLocalDateKey } from './utils/date';
 import {
   dispatchBrowserNotification,
+  getNotificationPermissionStatus,
+  isAndroidNativeNotifications,
   loadNotifications,
   loadNotificationSettings,
+  requestBrowserNotificationPermission,
   saveNotifications,
   saveNotificationSettings
 } from './utils/notifications';
@@ -213,7 +216,28 @@ function AuthenticatedApp({
     []
   );
 
-  useNotificationScheduler(notificationSettings, pushNotification, waterReminders);
+  const waterConsumedRef = useRef(waterLog.consumedMl);
+  waterConsumedRef.current = waterLog.consumedMl;
+
+  useNotificationScheduler(
+    notificationSettings,
+    pushNotification,
+    waterReminders,
+    waterLog.consumedMl,
+    profile.waterTargetMl
+  );
+
+  useEffect(() => {
+    if (!notificationSettings.enabled || !isAndroidNativeNotifications()) return;
+    if (getNotificationPermissionStatus() !== 'default') return;
+    try {
+      if (sessionStorage.getItem('nutripulse_notif_prompted') === '1') return;
+      sessionStorage.setItem('nutripulse_notif_prompted', '1');
+    } catch {
+      // Ignore storage error
+    }
+    void requestBrowserNotificationPermission();
+  }, [notificationSettings.enabled]);
 
   const handleSendTestNotification = () => {
     const title = 'NutriPulse AI Reminder';
@@ -221,6 +245,21 @@ function AuthenticatedApp({
     if (notificationSettings.soundEnabled) soundEngine.playNotification();
     dispatchBrowserNotification(title, body);
     pushNotification({ title, body, type: 'system' });
+  };
+
+  const handleSendWaterTestNotification = () => {
+    const remainingMl = Math.max(0, profile.waterTargetMl - waterLog.consumedMl);
+    const title = remainingMl > 0 ? 'Water Reminder' : 'Hydration Goal Completed!';
+    const body =
+      remainingMl > 0
+        ? `Drink a 250 ml glass now — ${remainingMl.toLocaleString()} ml left to reach your ${profile.waterTargetMl.toLocaleString()} ml goal.`
+        : `Awesome! You completed ${waterLog.consumedMl.toLocaleString()} / ${profile.waterTargetMl.toLocaleString()} ml today.`;
+    if (notificationSettings.soundEnabled) {
+      if (remainingMl > 0) soundEngine.playWater();
+      else soundEngine.playSuccess();
+    }
+    dispatchBrowserNotification(title, body);
+    pushNotification({ title, body, type: 'hydration' });
   };
 
   const awardXpAndUnlock = useCallback(
@@ -304,21 +343,34 @@ function AuthenticatedApp({
   };
 
   const handleAddWater = (amountMl: number) => {
-    if (notificationSettings.soundEnabled) soundEngine.playWater();
-    setWaterLog((prev) => {
-      const nextConsumed = prev.consumedMl + amountMl;
-      if (nextConsumed >= profile.waterTargetMl && prev.consumedMl < profile.waterTargetMl) {
-        awardXpAndUnlock(50, 'ms-hydration-hero');
-      }
-      return {
-        date: todayIso,
-        consumedMl: nextConsumed,
-        entries: [
-          ...prev.entries,
-          { id: `w-${Date.now()}`, amountMl, timestamp: new Date().toISOString() }
-        ]
-      };
-    });
+    const prevConsumed = waterConsumedRef.current;
+    const nextConsumed = prevConsumed + amountMl;
+    waterConsumedRef.current = nextConsumed;
+
+    const justCompletedGoal =
+      prevConsumed < profile.waterTargetMl && nextConsumed >= profile.waterTargetMl;
+
+    if (notificationSettings.soundEnabled) {
+      if (justCompletedGoal) soundEngine.playSuccess();
+      else soundEngine.playWater();
+    }
+
+    setWaterLog((prev) => ({
+      date: todayIso,
+      consumedMl: prev.consumedMl + amountMl,
+      entries: [
+        ...prev.entries,
+        { id: `w-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, amountMl, timestamp: new Date().toISOString() }
+      ]
+    }));
+
+    if (justCompletedGoal) {
+      awardXpAndUnlock(50, 'ms-hydration-hero');
+      const title = 'Hydration Goal Completed!';
+      const body = `Daily target reached (${nextConsumed.toLocaleString()} / ${profile.waterTargetMl.toLocaleString()} ml). Great job staying hydrated!`;
+      dispatchBrowserNotification(title, body);
+      pushNotification({ title, body, type: 'hydration' });
+    }
   };
 
   const handleResetWater = () => {
@@ -358,7 +410,7 @@ function AuthenticatedApp({
   const todayFoodLogs = foodLogs.filter((entry) => getLocalDateKey(entry.timestamp) === todayIso);
 
   return (
-    <div className="min-h-screen bg-mesh text-slate-800 pb-28 md:pb-12">
+    <div className="min-h-screen bg-mesh text-slate-800 pb-28 md:pb-12 overflow-x-clip">
       <OfflineIndicator />
 
       <Header
@@ -377,7 +429,7 @@ function AuthenticatedApp({
         onSignOut={onSignOut}
       />
 
-      <main className="max-w-7xl mx-auto px-3.5 sm:px-6 pt-3 sm:pt-6">
+      <main className="max-w-7xl w-full min-w-0 mx-auto px-3.5 sm:px-6 pt-3 sm:pt-6">
         {activeTab === 'dashboard' && (
           <Dashboard
             profile={profile}
@@ -426,6 +478,9 @@ function AuthenticatedApp({
             waterLog={waterLog}
             waterTargetMl={profile.waterTargetMl}
             reminders={waterReminders}
+            notificationSettings={notificationSettings}
+            onUpdateNotificationSettings={setNotificationSettings}
+            onTestWaterNotification={handleSendWaterTestNotification}
             onAddWater={handleAddWater}
             onResetWater={handleResetWater}
             onToggleReminder={handleToggleWaterReminder}

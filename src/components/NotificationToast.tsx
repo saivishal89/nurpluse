@@ -10,7 +10,7 @@ export function NotificationToast({ toast, onDismiss }: NotificationToastProps) 
   if (!toast) return null;
 
   return (
-    <div className="no-print fixed bottom-20 md:bottom-6 right-4 z-50 max-w-sm glass-card rounded-2xl p-4 flex items-start gap-3">
+    <div className="no-print fixed bottom-20 md:bottom-6 inset-x-3 sm:inset-x-auto sm:right-4 sm:max-w-sm z-50 glass-card rounded-2xl p-4 flex items-start gap-3">
       <div className="w-8 h-8 rounded-xl neu-btn-primary flex items-center justify-center shrink-0">
         <Bell className="w-4 h-4 text-white" />
       </div>

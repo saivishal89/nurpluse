@@ -180,7 +180,7 @@ function CoachMessageContent({ content }: { content: string }) {
 
         if (block.type === 'table') {
           return (
-            <div key={idx} className="inset-surface rounded-2xl overflow-hidden my-1">
+            <div key={idx} className="inset-surface rounded-2xl overflow-x-auto my-1">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-white/60 border-b border-slate-200/70">

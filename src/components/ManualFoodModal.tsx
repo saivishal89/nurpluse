@@ -79,27 +79,31 @@ export function ManualFoodModal({ onAddFood, onClose }: ManualFoodModalProps) {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          <button
-            onClick={() => setTab('database')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold ${
-              tab === 'database' ? 'neu-btn-primary' : 'neu-btn-soft text-slate-600'
-            }`}
-          >
-            Verified USDA / ICMR DB
-          </button>
-          <button
-            onClick={() => setTab('custom')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-semibold ${
-              tab === 'custom' ? 'neu-btn-primary' : 'neu-btn-soft text-slate-600'
-            }`}
-          >
-            Custom Entry
-          </button>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 mb-4">
+          <div className="grid grid-cols-2 gap-2 flex-1">
+            <button
+              type="button"
+              onClick={() => setTab('database')}
+              className={`h-9 px-3 rounded-full text-xs font-semibold truncate ${
+                tab === 'database' ? 'neu-btn-primary' : 'neu-btn-soft text-slate-600'
+              }`}
+            >
+              Verified DB
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('custom')}
+              className={`h-9 px-3 rounded-full text-xs font-semibold truncate ${
+                tab === 'custom' ? 'neu-btn-primary' : 'neu-btn-soft text-slate-600'
+              }`}
+            >
+              Custom Entry
+            </button>
+          </div>
           <select
             value={mealType}
             onChange={(e) => setMealType(e.target.value as MealType)}
-            className="ml-auto px-3 py-1.5 rounded-full neu-input text-xs font-medium"
+            className="h-9 px-3 rounded-full neu-input text-xs font-semibold sm:ml-auto"
           >
             <option value="breakfast">Breakfast</option>
             <option value="lunch">Lunch</option>

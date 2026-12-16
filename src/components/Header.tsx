@@ -62,18 +62,18 @@ export function Header({
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-white/80 bg-[#ebf0f7]/85 backdrop-blur-xl">
-      <div className="max-w-7xl mx-auto px-3.5 sm:px-6">
-        <div className="h-14 sm:h-16 flex items-center justify-between gap-2">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6">
+        <div className="h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
           {/* Brand */}
           <button
             onClick={() => onSelectTab('dashboard')}
-            className="flex items-center gap-2 sm:gap-2.5 text-left group min-w-0"
+            className="flex items-center gap-2 sm:gap-2.5 text-left group min-w-0 shrink"
           >
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl neu-btn-primary flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl neu-btn-primary flex items-center justify-center shrink-0">
               <Flame className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
             </div>
             <div className="min-w-0">
-              <div className="font-bold text-sm sm:text-base tracking-tight text-slate-900 leading-tight whitespace-nowrap">
+              <div className="font-bold text-[13px] sm:text-base tracking-tight text-slate-900 leading-tight whitespace-nowrap">
                 NutriPulse <span className="text-blue-600">AI</span>
               </div>
               <div className="hidden sm:block text-[11px] font-mono-num text-slate-500 mt-0.5 truncate">
@@ -83,10 +83,10 @@ export function Header({
           </button>
 
           {/* Status Pills & Actions */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               onClick={() => onSelectTab('streaks')}
-              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-mono-num font-semibold transition-all ${
+              className={`h-8 inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 rounded-full text-[11px] font-mono-num font-semibold transition-all shrink-0 ${
                 activeTab === 'streaks' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-800'
               }`}
               title="Current Streak & Milestones"
@@ -97,7 +97,7 @@ export function Header({
 
             <button
               onClick={() => onSelectTab('water')}
-              className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-full text-[11px] font-mono-num font-semibold transition-all ${
+              className={`h-8 inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 rounded-full text-[11px] font-mono-num font-semibold transition-all shrink-0 ${
                 activeTab === 'water' ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-800'
               }`}
               title="Daily Hydration"
@@ -121,12 +121,12 @@ export function Header({
 
             <button
               onClick={onOpenNotifications}
-              className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full neu-btn-soft text-slate-600 inline-flex items-center justify-center transition-all"
+              className="relative w-8 h-8 sm:w-9 sm:h-9 rounded-full neu-btn-soft text-slate-600 inline-flex items-center justify-center transition-all shrink-0"
               aria-label="Notifications"
             >
               <Bell className="w-4 h-4" />
               {unreadNotifications > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] font-mono-num font-bold flex items-center justify-center">
+                <span className="absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] font-mono-num font-bold flex items-center justify-center">
                   {unreadNotifications > 9 ? '9+' : unreadNotifications}
                 </span>
               )}
@@ -134,7 +134,7 @@ export function Header({
 
             <button
               onClick={onOpenProfile}
-              className="inline-flex items-center gap-2 rounded-full neu-btn-soft md:px-3 md:py-1.5 text-xs font-semibold text-slate-700 transition-all"
+              className="w-8 h-8 md:w-auto md:h-9 inline-flex items-center justify-center gap-2 rounded-full neu-btn-soft md:px-3 text-xs font-semibold text-slate-700 transition-all shrink-0"
               aria-label="Open profile"
             >
               {authUser?.photoURL ? (
@@ -144,9 +144,7 @@ export function Header({
                   className="w-8 h-8 md:w-6 md:h-6 rounded-full object-cover border border-white shadow-sm"
                 />
               ) : (
-                <span className="w-8 h-8 md:w-6 md:h-6 rounded-full flex items-center justify-center">
-                  <UserCircle2 className="w-5 h-5 text-blue-600" />
-                </span>
+                <UserCircle2 className="w-5 h-5 text-blue-600" />
               )}
               <span className="hidden md:inline">{profile.name}</span>
             </button>

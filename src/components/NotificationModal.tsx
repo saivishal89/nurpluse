@@ -141,24 +141,24 @@ export function NotificationModal({
             />
           </div>
 
-          <div className="pt-2 border-t border-slate-200/80 grid grid-cols-3 gap-2 text-xs">
-            <label className="flex items-center justify-between gap-1.5 p-2 rounded-xl bg-white/70 cursor-pointer">
-              <span className="flex items-center gap-1 font-semibold text-slate-700">
-                <Utensils className="w-3.5 h-3.5 text-blue-600" />
-                Meals
+          <div className="pt-2 border-t border-slate-200/80 grid grid-cols-3 gap-1.5 sm:gap-2 text-xs">
+            <label className="flex items-center justify-between gap-1 px-2.5 py-2 rounded-xl bg-white/70 cursor-pointer min-w-0">
+              <span className="flex items-center gap-1 font-semibold text-slate-700 truncate">
+                <Utensils className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                <span className="truncate">Meals</span>
               </span>
               <input
                 type="checkbox"
                 checked={settings.mealReminders}
                 onChange={(e) => onUpdateSettings({ ...settings, mealReminders: e.target.checked })}
-                className="accent-blue-600 w-3.5 h-3.5"
+                className="accent-blue-600 w-3.5 h-3.5 shrink-0"
               />
             </label>
 
-            <label className="flex items-center justify-between gap-1.5 p-2 rounded-xl bg-white/70 cursor-pointer">
-              <span className="flex items-center gap-1 font-semibold text-slate-700">
-                <Droplets className="w-3.5 h-3.5 text-cyan-600" />
-                Water
+            <label className="flex items-center justify-between gap-1 px-2.5 py-2 rounded-xl bg-white/70 cursor-pointer min-w-0">
+              <span className="flex items-center gap-1 font-semibold text-slate-700 truncate">
+                <Droplets className="w-3.5 h-3.5 text-cyan-600 shrink-0" />
+                <span className="truncate">Water</span>
               </span>
               <input
                 type="checkbox"
@@ -166,14 +166,14 @@ export function NotificationModal({
                 onChange={(e) =>
                   onUpdateSettings({ ...settings, hydrationReminders: e.target.checked })
                 }
-                className="accent-blue-600 w-3.5 h-3.5"
+                className="accent-blue-600 w-3.5 h-3.5 shrink-0"
               />
             </label>
 
-            <label className="flex items-center justify-between gap-1.5 p-2 rounded-xl bg-white/70 cursor-pointer">
-              <span className="flex items-center gap-1 font-semibold text-slate-700">
-                <Dumbbell className="w-3.5 h-3.5 text-indigo-600" />
-                Workout
+            <label className="flex items-center justify-between gap-1 px-2.5 py-2 rounded-xl bg-white/70 cursor-pointer min-w-0">
+              <span className="flex items-center gap-1 font-semibold text-slate-700 truncate">
+                <Dumbbell className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                <span className="truncate">Workout</span>
               </span>
               <input
                 type="checkbox"
@@ -181,7 +181,7 @@ export function NotificationModal({
                 onChange={(e) =>
                   onUpdateSettings({ ...settings, workoutReminders: e.target.checked })
                 }
-                className="accent-blue-600 w-3.5 h-3.5"
+                className="accent-blue-600 w-3.5 h-3.5 shrink-0"
               />
             </label>
           </div>
@@ -193,7 +193,7 @@ export function NotificationModal({
                 type="time"
                 value={settings.breakfastTime}
                 onChange={(e) => onUpdateSettings({ ...settings, breakfastTime: e.target.value })}
-                className="w-full px-3 py-1.5 rounded-xl neu-input font-mono-num"
+                className="w-full h-9 px-3 rounded-xl neu-input font-mono-num"
               />
             </div>
             <div>
@@ -202,7 +202,7 @@ export function NotificationModal({
                 type="time"
                 value={settings.lunchTime}
                 onChange={(e) => onUpdateSettings({ ...settings, lunchTime: e.target.value })}
-                className="w-full px-3 py-1.5 rounded-xl neu-input font-mono-num"
+                className="w-full h-9 px-3 rounded-xl neu-input font-mono-num"
               />
             </div>
             <div>
@@ -211,7 +211,7 @@ export function NotificationModal({
                 type="time"
                 value={settings.dinnerTime}
                 onChange={(e) => onUpdateSettings({ ...settings, dinnerTime: e.target.value })}
-                className="w-full px-3 py-1.5 rounded-xl neu-input font-mono-num"
+                className="w-full h-9 px-3 rounded-xl neu-input font-mono-num"
               />
             </div>
             <div>
@@ -220,7 +220,7 @@ export function NotificationModal({
                 type="time"
                 value={settings.workoutTime}
                 onChange={(e) => onUpdateSettings({ ...settings, workoutTime: e.target.value })}
-                className="w-full px-3 py-1.5 rounded-xl neu-input font-mono-num"
+                className="w-full h-9 px-3 rounded-xl neu-input font-mono-num"
               />
             </div>
           </div>
@@ -232,11 +232,16 @@ export function NotificationModal({
               onChange={(e) =>
                 onUpdateSettings({
                   ...settings,
+                  settingsVersion: 2,
                   hydrationIntervalMinutes: Number(e.target.value)
                 })
               }
-              className="px-3 py-1.5 rounded-xl neu-input font-mono-num font-semibold text-slate-800"
+              className="h-9 px-3 rounded-xl neu-input font-mono-num font-semibold text-slate-800"
             >
+              <option value={3}>Every 3 min</option>
+              <option value={5}>Every 5 min</option>
+              <option value={10}>Every 10 min</option>
+              <option value={15}>Every 15 min</option>
               <option value={30}>Every 30 min</option>
               <option value={60}>Every 60 min</option>
               <option value={90}>Every 90 min</option>

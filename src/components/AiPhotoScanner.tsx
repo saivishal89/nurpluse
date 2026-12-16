@@ -264,6 +264,16 @@ export function AiPhotoScanner({ onLogAnalyzedMeal }: AiPhotoScannerProps) {
           if (field === 'carbs') updated.unitCarbs = numVal / qty;
           if (field === 'fat') updated.unitFat = numVal / qty;
           if (field === 'fiber') updated.unitFiber = numVal / qty;
+          if (field === 'protein' || field === 'carbs' || field === 'fat' || field === 'fiber') {
+            const safeCarbs = Math.max(updated.carbs, updated.fiber);
+            updated.carbs = safeCarbs;
+            updated.unitCarbs = safeCarbs / qty;
+            const recomputedCalories = Math.round(
+              updated.protein * 4 + Math.max(0, safeCarbs - updated.fiber) * 4 + updated.fiber * 2 + updated.fat * 9
+            );
+            updated.calories = recomputedCalories;
+            updated.unitCalories = recomputedCalories / qty;
+          }
           return updated;
         })
       };
@@ -383,7 +393,7 @@ export function AiPhotoScanner({ onLogAnalyzedMeal }: AiPhotoScannerProps) {
 
         <div className="grid md:grid-cols-2 gap-4 sm:gap-5">
           {/* Upload / Preview */}
-          <div className="space-y-4">
+          <div className="space-y-4 min-w-0">
             <input
               ref={galleryInputRef}
               type="file"
@@ -454,13 +464,13 @@ export function AiPhotoScanner({ onLogAnalyzedMeal }: AiPhotoScannerProps) {
             {/* Meal Type Pill Chips */}
             <div className="space-y-1.5">
               <span className="text-xs font-semibold text-slate-700 block">Meal Type</span>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
                 {(['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).map((mt) => (
                   <button
                     key={mt}
                     type="button"
                     onClick={() => setMealType(mt)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-semibold capitalize transition-all ${
+                    className={`py-2 px-1.5 rounded-full text-[11px] sm:text-xs font-semibold capitalize transition-all text-center ${
                       mealType === mt ? 'neu-btn-primary text-white' : 'neu-btn-soft text-slate-600'
                     }`}
                   >
@@ -493,7 +503,7 @@ export function AiPhotoScanner({ onLogAnalyzedMeal }: AiPhotoScannerProps) {
           </div>
 
           {/* Results / Error */}
-          <div className="inset-surface rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <div className="inset-surface rounded-2xl p-3.5 sm:p-5 flex flex-col justify-between min-w-0">
             {error && (
               <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-sm text-rose-700 space-y-3">
                 <div>{error}</div>
@@ -545,15 +555,15 @@ export function AiPhotoScanner({ onLogAnalyzedMeal }: AiPhotoScannerProps) {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-4 gap-2 text-center">
+                <div className="grid grid-cols-4 gap-1.5 sm:gap-2 text-center">
                   {[
                     { label: 'Protein', val: `${totals.protein}g`, color: 'text-blue-600' },
                     { label: 'Carbs', val: `${totals.carbs}g`, color: 'text-indigo-600' },
                     { label: 'Fat', val: `${totals.fat}g`, color: 'text-cyan-600' },
                     { label: 'Fiber', val: `${totals.fiber}g`, color: 'text-emerald-600' }
                   ].map((m) => (
-                    <div key={m.label} className="rounded-2xl neu-btn-soft p-2.5">
-                      <div className={`font-mono-num font-bold text-sm ${m.color}`}>{m.val}</div>
+                    <div key={m.label} className="rounded-2xl neu-btn-soft p-2 sm:p-2.5 min-w-0">
+                      <div className={`font-mono-num font-bold text-xs sm:text-sm truncate ${m.color}`}>{m.val}</div>
                       <div className="text-[10px] text-slate-500">{m.label}</div>
                     </div>
                   ))}
@@ -576,22 +586,22 @@ export function AiPhotoScanner({ onLogAnalyzedMeal }: AiPhotoScannerProps) {
                   </div>
 
                   {result.items.map((item) => (
-                    <div key={item.id} className="neu-btn-soft rounded-2xl p-3 space-y-2">
-                      <div className="flex items-start justify-between gap-2">
+                    <div key={item.id} className="neu-btn-soft rounded-2xl p-3 space-y-2 min-w-0">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold text-slate-900 truncate">
+                          <p className="text-xs font-semibold text-slate-900 break-words leading-snug">
                             {item.name} ({item.portion})
                           </p>
-                          <p className="text-[11px] font-mono-num text-slate-500">
-                            {item.calories} kcal · P {item.protein}g · C {item.carbs}g · F {item.fat}g
+                          <p className="text-[11px] font-mono-num text-slate-500 mt-0.5">
+                            {item.calories} kcal · P {item.protein}g · C {item.carbs}g · F {item.fat}g · Fib {item.fiber}g
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center justify-end gap-1.5 shrink-0">
                           <button
                             type="button"
                             onClick={() => updateItemQuantity(item.id, Math.max(0.5, item.quantity - 1))}
-                            className="w-6 h-6 rounded-full bg-white/80 text-slate-700 inline-flex items-center justify-center border border-slate-200"
+                            className="w-7 h-7 rounded-full bg-white/85 text-slate-700 inline-flex items-center justify-center border border-slate-200"
                             aria-label={`Decrease quantity for ${item.name}`}
                           >
                             <Minus className="w-3 h-3" />
@@ -602,7 +612,7 @@ export function AiPhotoScanner({ onLogAnalyzedMeal }: AiPhotoScannerProps) {
                           <button
                             type="button"
                             onClick={() => updateItemQuantity(item.id, item.quantity + 1)}
-                            className="w-6 h-6 rounded-full bg-white/80 text-slate-700 inline-flex items-center justify-center border border-slate-200"
+                            className="w-7 h-7 rounded-full bg-white/85 text-slate-700 inline-flex items-center justify-center border border-slate-200"
                             aria-label={`Increase quantity for ${item.name}`}
                           >
                             <Plus className="w-3 h-3" />
@@ -610,7 +620,7 @@ export function AiPhotoScanner({ onLogAnalyzedMeal }: AiPhotoScannerProps) {
                           <button
                             type="button"
                             onClick={() => toggleItemEdit(item.id)}
-                            className="p-1 rounded-lg text-slate-500 hover:text-blue-600"
+                            className="w-7 h-7 rounded-lg text-slate-500 hover:text-blue-600 inline-flex items-center justify-center"
                             aria-label={`Edit ${item.name}`}
                             title="Edit item & macros"
                           >
@@ -619,7 +629,7 @@ export function AiPhotoScanner({ onLogAnalyzedMeal }: AiPhotoScannerProps) {
                           <button
                             type="button"
                             onClick={() => removeItem(item.id)}
-                            className="p-1 rounded-lg text-slate-400 hover:text-rose-500"
+                            className="w-7 h-7 rounded-lg text-slate-400 hover:text-rose-500 inline-flex items-center justify-center"
                             aria-label={`Remove ${item.name}`}
                             title="Remove item"
                           >

@@ -4,6 +4,7 @@ export const NOTIFICATION_SETTINGS_KEY = 'nutripulse_notification_settings';
 export const NOTIFICATIONS_LIST_KEY = 'nutripulse_notifications';
 
 export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  settingsVersion: 2,
   enabled: true,
   soundEnabled: true,
   mealReminders: true,
@@ -13,7 +14,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   lunchTime: '13:00',
   dinnerTime: '20:00',
   workoutTime: '18:00',
-  hydrationIntervalMinutes: 90
+  hydrationIntervalMinutes: 3
 };
 
 interface AndroidNotificationBridge {
@@ -21,6 +22,13 @@ interface AndroidNotificationBridge {
   hasPermission?: () => boolean;
   requestPermission?: () => void;
   showNotification?: (title: string, body: string) => boolean;
+  showHydrationReminder?: (title: string, body: string, intervalMinutes: number) => boolean;
+  syncHydrationSchedule?: (
+    enabled: boolean,
+    intervalMinutes: number,
+    consumedMl: number,
+    targetMl: number
+  ) => void;
 }
 
 function getAndroidBridge(): AndroidNotificationBridge | null {
@@ -38,7 +46,17 @@ export function loadNotificationSettings(): NotificationSettings {
   try {
     const raw = localStorage.getItem(NOTIFICATION_SETTINGS_KEY);
     if (!raw) return DEFAULT_NOTIFICATION_SETTINGS;
-    return { ...DEFAULT_NOTIFICATION_SETTINGS, ...JSON.parse(raw) };
+    const parsed = JSON.parse(raw) as Partial<NotificationSettings>;
+    const merged: NotificationSettings = { ...DEFAULT_NOTIFICATION_SETTINGS, ...parsed };
+    // Migrate untouched legacy 90-minute default to responsive 3-minute reminders
+    if ((parsed.settingsVersion ?? 1) < 2) {
+      merged.settingsVersion = 2;
+      if (parsed.hydrationIntervalMinutes === 90 || !parsed.hydrationIntervalMinutes) {
+        merged.hydrationIntervalMinutes = 3;
+      }
+      saveNotificationSettings(merged);
+    }
+    return merged;
   } catch {
     return DEFAULT_NOTIFICATION_SETTINGS;
   }
@@ -135,4 +153,32 @@ export function dispatchBrowserNotification(title: string, body: string): boolea
     }
   }
   return false;
+}
+
+export function dispatchHydrationReminderNotification(
+  title: string,
+  body: string,
+  intervalMinutes: number
+): boolean {
+  const androidBridge = getAndroidBridge();
+  if (androidBridge?.showHydrationReminder) {
+    return Boolean(androidBridge.showHydrationReminder(title, body, intervalMinutes));
+  }
+  return dispatchBrowserNotification(title, body);
+}
+
+export function syncAndroidHydrationSchedule(
+  enabled: boolean,
+  intervalMinutes: number,
+  consumedMl: number,
+  targetMl: number
+): void {
+  const androidBridge = getAndroidBridge();
+  if (androidBridge?.syncHydrationSchedule) {
+    try {
+      androidBridge.syncHydrationSchedule(enabled, intervalMinutes, consumedMl, targetMl);
+    } catch {
+      // Ignore bridge errors on older shells
+    }
+  }
 }
